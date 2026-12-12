@@ -30,7 +30,7 @@ const withOldHauler = () => {
   const x = newShip(s, 'copperhead', 'Fixture Hauler');
   Object.assign(x, {
     condition: 61, repairs: 2, fit: { speed: 1, arms: 2 }, record: { missions: 9 }, nickname: 'Fixture Nick',
-    plaudits: ['fixture'], runs: { hot: 1, clean: 3, quiet: 4, loud: 0 }, story: [{ day: 3, text: 'Fixture story.' }],
+    plaudits: [{ id: 'hardToKill', day: 2 }], runs: { hot: 1, clean: 3, quiet: 4, loud: 0 }, story: [{ day: 3, text: 'Fixture story.' }],
     flownBy: { a1: { name: 'Fixture One', n: 9 } }, piloted: { a1: 7 }, owner: 'a1',
   });
   const debriefed = s.missions.find((m) => m.status === 'collected' && m.debrief && Array.isArray(m.debrief.team) && m.debrief.team.length);

@@ -235,8 +235,8 @@ describe('carrying a 1.83 save forward', () => {
     const old = asV17(s);
     expect(old.missions.some((m) => 'backOrder' in m || 'backAt' in m)).toBe(false);
     const j = migrate(old);
-    expect(j.version).toBe(19);
-    expect(R.SAVE_VERSION).toBe(19);
+    expect(j.version).toBe(20);
+    expect(R.SAVE_VERSION).toBe(20);
     // the same order the teams were given as they came home, and the time each last phase ended as the time home
     expect([byId(j, low).backOrder, byId(j, medium).backOrder]).toEqual([1, 2]);
     expect([byId(j, low).backAt, byId(j, medium).backAt]).toEqual([low.phaseEndsAt, medium.phaseEndsAt]);
@@ -265,10 +265,10 @@ describe('carrying a 1.83 save forward', () => {
 
   it('a save with nobody home yet starts the count at nothing, and a real run is carried the same way', () => {
     const fresh = asV17(withBay());
-    expect(migrate(fresh)).toMatchObject({ version: 19, ids: { back: 0 } });
+    expect(migrate(fresh)).toMatchObject({ version: 20, ids: { back: 0 } });
     const { s } = midway();
     const real = migrate({ ...asV17(s), mode: 'real' });
-    expect(real).toMatchObject({ version: 19, mode: 'real', ids: { back: 2 } });
+    expect(real).toMatchObject({ version: 20, mode: 'real', ids: { back: 2 } });
   });
 
   it('keeps a copy of the file as it was, beside the save', () => {
@@ -277,13 +277,13 @@ describe('carrying a 1.83 save forward', () => {
       const { s, medium, low } = midway();
       fs.writeFileSync(path.join(dir, RUN_FILES.sim), JSON.stringify(asV17(s)));
       const j = loadRun(dir, 'sim');
-      expect(j).toMatchObject({ version: 19, mode: 'sim', ids: { back: 2 } });
+      expect(j).toMatchObject({ version: 20, mode: 'sim', ids: { back: 2 } });
       expect([byId(j, low).backOrder, byId(j, medium).backOrder]).toEqual([1, 2]);
       expect(fs.readdirSync(dir).sort()).toEqual(['dark-lepus-sim.json', 'dark-lepus-sim.v17-backup.json']);
       const kept = JSON.parse(fs.readFileSync(path.join(dir, 'dark-lepus-sim.v17-backup.json'), 'utf8'));
       expect(kept.version).toBe(17);
       expect(kept.ids.back).toBeUndefined();
-      expect(JSON.parse(fs.readFileSync(path.join(dir, RUN_FILES.sim), 'utf8'))).toMatchObject({ version: 19, ids: { back: 2 } });
+      expect(JSON.parse(fs.readFileSync(path.join(dir, RUN_FILES.sim), 'utf8'))).toMatchObject({ version: 20, ids: { back: 2 } });
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });

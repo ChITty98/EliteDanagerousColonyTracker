@@ -22,7 +22,8 @@
 // 17: the dock teams last went from (several teams at one dock), and the read each candidate was given (1.83.0).
 // 18: when each team got home and which team home it was, for the order of debriefs (1.84.0).
 // 19: the hunt, the legend, the run's end and its score, and how exposed the bay was at each of its actions (1.85.0).
-export const SAVE_VERSION = 19;
+// 20: the Copperhead replaces the Type-8 Transporter as the second tier's smuggler hull (1.93.0).
+export const SAVE_VERSION = 20;
 
 // ---- play time, in seconds ----
 export const GATE_SECONDS = 5 * 60;            // between two Bay 42a actions, and between two docks that count
@@ -112,7 +113,10 @@ export const HULLS = {
   adder: { name: 'Adder', tier: 0, role: 'smuggler', seats: 2 },
   cobra_mk_v: { name: 'Cobra Mk V', tier: 1, role: 'general', seats: 3 },
   vulture: { name: 'Vulture', tier: 1, role: 'battle', seats: 2 },
-  type_8: { name: 'Type-8 Transporter', tier: 1, role: 'smuggler', seats: 1 },
+  // 1.93.0: the Copperhead (Faulcon DeLacy's medium smuggling ship, update 4.5) replaces the Type-8 Transporter, a
+  // cargo hauler, as the second tier's smuggler hull. Three seats, a pilot and two multicrew, per a third-party first
+  // look; Frontier's own page has not been checked. A save that owned a Type-8 is carried over (migrate.js, v19 to v20).
+  copperhead: { name: 'Copperhead', tier: 1, role: 'smuggler', seats: 3 },
   python: { name: 'Python', tier: 2, role: 'general', seats: 2 },
   fer_de_lance: { name: 'Fer-de-Lance', tier: 2, role: 'battle', seats: 2 },
   corsair: { name: 'Corsair', tier: 2, role: 'smuggler', seats: 2 },

@@ -54,6 +54,13 @@ export const HULLS: Record<string, HullStats> = {
   mediumtransport01: { journalName: 'mediumtransport01', name: 'Lynx Highliner', padClass: 2, speed: 285, boost: 350, hullMass: 260, baseShields: 200, crew: 2, source: 'in-game' },
   // Owned, not in coriolis-data, no shipyard screen read yet: n/a until its base figures are entered.
   anacondamkii: { journalName: 'anacondamkii', name: 'Anaconda Mk II', padClass: 3, speed: 0, boost: 0, hullMass: 0, baseShields: 0, crew: 0, source: 'missing' },
+  // Copperhead (update 4.5, Dec 2026): internal symbol MediumSmuggler01 per EDCD's FDevIDs; a medium ship; three seats per
+  // a third-party first look. Not in coriolis-data and no shipyard screen read yet, so n/a until its base figures are
+  // entered. Inara's UNOFFICIAL figures, to check against the shipyard screen or a Loadout: 280 t hull, 277 / 410 m/s,
+  // armour 387, 281 MJ (most likely with its stock generator, so not a base figure), 2 large + 4 medium hardpoints,
+  // 4 utility mounts. Frontier's published slots: power plant 6, thrusters 6, FSD 5, life support 4, distributor 7,
+  // sensors 6, fuel tank 5; optional internals 1x1, 1x2, 2x4, 4x5, 2x6.
+  mediumsmuggler01: { journalName: 'mediumsmuggler01', name: 'Copperhead', padClass: 2, speed: 0, boost: 0, hullMass: 0, baseShields: 0, crew: 3, source: 'missing' },
 };
 
 export function hullFor(type: string | null | undefined): HullStats | null {

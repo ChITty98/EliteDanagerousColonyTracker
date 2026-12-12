@@ -247,7 +247,7 @@ describe('carrying a 1.82 save forward', () => {
     delete j.bay.sending;
     delete j.candidate.read;
     const k = migrate(j);
-    expect(k.version).toBe(19);
+    expect(k.version).toBe(20);
     expect(k.bay.sending).toBeNull();
     expect(k.candidate.read).toEqual(s.candidate.read);
   });

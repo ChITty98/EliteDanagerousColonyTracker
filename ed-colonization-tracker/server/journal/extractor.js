@@ -845,6 +845,9 @@ const SHIP_NAMES = {
   // 2025–2026 hulls, named exactly as the commander's own journal localises them (Ship_Localised).
   corsair: 'Corsair', explorer_nx: 'Caspian Explorer', lakonminer: 'Type-11 Prospector',
   smallcombat01_nx: 'Kestrel Mk II', mediumtransport01: 'Lynx Highliner',
+  // Copperhead (update 4.5, Dec 2026): internal symbol MediumSmuggler01 per EDCD's FDevIDs shipyard.csv (id 129051870).
+  // Lower-cased here as the journal writes ship types; not yet seen in one of the commander's own journals.
+  mediumsmuggler01: 'Copperhead',
 };
 export const friendlyShip = (t) => SHIP_NAMES[t] || t;
 
@@ -863,6 +866,7 @@ const SHIP_PAD_SIZES = {
   federation_dropship_mkii: 'M', federation_gunship: 'M', krait_mkii: 'M', krait_light: 'M',
   python: 'M', python_nx: 'M', ferdelance: 'M', mamba: 'M', typex: 'M', typex_2: 'M', typex_3: 'M',
   mandalay: 'M', corsair: 'M', type8: 'M', mediumtransport01: 'M',
+  mediumsmuggler01: 'M', // Copperhead: a medium ship (Frontier's 4.5 notes), symbol per EDCD FDevIDs
   // large
   type7: 'L', type9: 'L', type9_military: 'L', anaconda: 'L', federation_corvette: 'L', cutter: 'L',
   orca: 'L', belugaliner: 'L', empire_trader: 'L', panthermkii: 'L',
@@ -880,6 +884,8 @@ export const padNeedFor = (t) => { const s = padSizeFor(t); return s === 'S' ? 1
 // A small single-seater (Eagle/Sidewinder) is BOTH; the Type-8 is single-seat but NOT cramped; a
 // Cobra/Vulture is cramped but NOT single-seat. The K2 grumble branches on these — one path, two
 // sub-variants. (Kestrel Mk II is crew-1 but has no known journal symbol yet — add once confirmed.)
+// The Copperhead (mediumsmuggler01) is in neither: three seats per a third-party first look, so not single-seat, and
+// whether its flight deck is cramped is not known.
 const SINGLE_SEAT_SHIPS = new Set([
   'sidewinder', 'eagle', 'empire_eagle', 'hauler', 'viper', 'viper_mkiv',
   'diamondback', 'diamondbackxl', 'type6', 'type7', 'type8', 'dolphin', 'empire_courier',
@@ -908,6 +914,7 @@ const SHIP_ROLES = {
   sidewinder: 'multi', adder: 'multi', cobramkiii: 'multi', cobramkiv: 'multi', cobramkv: 'multi',
   python: 'multi', python_nx: 'multi', anaconda: 'multi',
   empire_trader: 'multi', empire_courier: 'multi', cutter: 'multi',
+  // The Copperhead (mediumsmuggler01) is a smuggling ship, a role this table has no name for: left out, so null.
 };
 export const shipRole = (t) => SHIP_ROLES[String(t || '').toLowerCase()] || null;
 

@@ -465,7 +465,7 @@ describe('carrying a 1.69 save forward', () => {
     const rolls = before.rng.rolls;
     const j = migrate(structuredClone(before));
     expect(j.version).toBe(R.SAVE_VERSION);
-    expect(R.SAVE_VERSION).toBe(19);
+    expect(R.SAVE_VERSION).toBe(20);
     // a bay that has not filled its first three seats yet: three is still the size everyone starts from
     const young = old();
     young.agents = young.agents.slice(0, 1);

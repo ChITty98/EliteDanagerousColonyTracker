@@ -382,7 +382,7 @@ describe('the hangar: twelve hulls in four tiers', () => {
     const hulls = view(withBay()).rules.hulls;
     expect(hulls.map((h) => h.price)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
     expect(Object.fromEntries(hulls.map((h) => [h.name, h.seats]))).toEqual({
-      Sidewinder: 1, Eagle: 1, Adder: 2, 'Cobra Mk V': 3, Vulture: 2, 'Type-8 Transporter': 1,
+      Sidewinder: 1, Eagle: 1, Adder: 2, 'Cobra Mk V': 3, Vulture: 2, Copperhead: 3,
       Python: 2, 'Fer-de-Lance': 2, Corsair: 2, 'Anaconda Mk II': 3, 'Kestrel Mk II': 1, 'Caspian Explorer': 4,
     });
     for (const tier of [0, 1, 2, 3]) expect(new Set(hulls.filter((h) => h.tier === tier).map((h) => h.role))).toEqual(new Set(['general', 'battle', 'smuggler']));
@@ -437,7 +437,7 @@ describe('the hangar: twelve hulls in four tiers', () => {
     expect(transitOdds(s, quiet, [pilot], [{ hull: 'caspian_explorer' }]).parts).toMatchObject({ tier: 0.09, fit: 0.12 });
     expect(transitOdds(s, quiet, [pilot], [{ hull: 'kestrel_mk_ii' }]).parts).toMatchObject({ tier: 0, fit: -0.1 }); // the wrong kind of hull lends nothing
     expect(teamOdds(s, quiet, [pilot], [{ hull: 'caspian_explorer' }]).parts.tier).toBe(0); // on-foot work: only the seats count
-    expect(teamOdds(s, { kind: 'smuggling', risk: 'medium', level: 3 }, [pilot], [{ hull: 'type_8' }]).parts).toMatchObject({ tier: 0.03, fit: 0.12 });
+    expect(teamOdds(s, { kind: 'smuggling', risk: 'medium', level: 3 }, [pilot], [{ hull: 'copperhead' }]).parts).toMatchObject({ tier: 0.03, fit: 0.12 });
     s.bay.levels.ships = 3;
     expect(transitOdds(s, quiet, [pilot], [{ hull: 'python' }]).parts.tier).toBe(0.09); // the shipwright's tuning: 4.5 points a tier
   });
@@ -1293,7 +1293,7 @@ describe('more than one ship on a ship job', () => {
   });
   it('a cargo hull adds nothing, and other work is no better for a second ship', () => {
     expect(wing('ship_massacre', 'eagle', 'adder')).toBe(0);
-    expect(wing('ship_massacre', 'adder', 'type_8', 'corsair')).toBe(0);
+    expect(wing('ship_massacre', 'adder', 'copperhead', 'corsair')).toBe(0);
     for (const kind of ['heist', 'smuggling', 'onfoot_massacre', 'breakout']) expect(wing(kind, 'eagle', 'eagle')).toBe(0);
     expect(Object.keys(R.MISSIONS).filter((k) => R.MISSIONS[k].wing)).toEqual(['ship_assassination', 'ship_massacre']);
   });

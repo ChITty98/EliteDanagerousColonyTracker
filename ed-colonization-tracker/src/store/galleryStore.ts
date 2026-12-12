@@ -18,9 +18,19 @@ export interface GalleryImage {
   vision?: { kind: string; description: string; tags: string[]; at: string; model?: string; silent?: string; fixed?: string[] }; // silent: why it said nothing; fixed: what the app changed in the line (1.62.3)
   /** The co-pilot's in-character remark on this shot, when it made one. */
   copilotLine?: { line: string; persona: string; at: string };
+  /**
+   * An in-game F10 shot the server filed (1.63.2): the game's file name, the journal's time for it, and the
+   * body or station the journal said it was taken at. A shot is its name AND its time — the game reuses names.
+   */
+  shotFile?: string;
+  shotAt?: string;
+  shotBody?: string;
+  /** Picked out of the F10 roll by the commander as a picture of the place. */
+  picked?: boolean;
 }
 
-// Key format: "system:SystemName" or "system:SystemName:body:BodyName" or "system:SystemName:station:StationName"
+// Key format: "system:SystemName", "system:SystemName:body:BodyName", "system:SystemName:station:StationName",
+// or "system:SystemName:f10" — the system's F10 roll: in-game shots no Record-this-spot claimed (1.63.2).
 type GalleryKey = string;
 
 interface GalleryState {
@@ -29,6 +39,8 @@ interface GalleryState {
   removeImage: (key: GalleryKey, imageId: string) => void;
   updateCaption: (key: GalleryKey, imageId: string, caption: string) => void;
   setPrimaryImage: (key: GalleryKey, imageId: string) => void;
+  /** Move a shot out of its system's F10 roll into the pictures of the place it was taken at. The server picks the pool. */
+  promoteShot: (imageId: string) => Promise<boolean>;
   getImages: (key: GalleryKey) => GalleryImage[];
 }
 
@@ -36,6 +48,15 @@ export function galleryKey(systemName: string, type?: 'body' | 'station', name?:
   const base = `system:${systemName.toLowerCase()}`;
   if (type && name) return `${base}:${type}:${name.toLowerCase()}`;
   return base;
+}
+
+/** The system's F10 roll: every in-game screenshot taken there that no Record-this-spot claimed (1.63.2). */
+export function f10RollKey(systemName: string): string {
+  return `system:${systemName.toLowerCase()}:f10`;
+}
+
+export function isF10RollKey(key: string): boolean {
+  return /^system:.+:f10$/.test(key) && !/:(body|station):/.test(key);
 }
 
 // --- Token forwarding for API calls ---
@@ -187,6 +208,27 @@ export const useGalleryStore = create<GalleryState>()(
             images: { ...state.images, [key]: reordered },
           };
         }),
+
+      promoteShot: async (imageId) => {
+        try {
+          const res = await fetch(apiUrl('/api/gallery/move'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageId }),
+          });
+          if (!res.ok) return false;
+          // Where it went is the server's call; take its copy rather than guess the pool here.
+          const fresh = await fetch(apiUrl('/api/gallery'));
+          if (fresh.ok) {
+            const data = await fresh.json();
+            if (data && typeof data === 'object') set({ images: data });
+          }
+          return true;
+        } catch (e) {
+          console.error('[Gallery] Move failed:', e);
+          return false;
+        }
+      },
 
       getImages: (key) => get().images[key] ?? [],
     }),

@@ -26,6 +26,7 @@ import { pushRadarBeat } from '../ai/copilotRadar.js';
 import { noteColonisationEvent } from '../chains/chainWatch.js';
 import { notePopulatedSystem } from './populatedStore.js';
 import { noteNearbyEvent } from './nearbyNow.js';
+import { noteEddnCommodity, noteEddnDocked } from './liveMarkets.js';
 
 const EDDN_HOST = 'eddn.edcd.io';
 const EDDN_PORT = 9500;
@@ -126,6 +127,14 @@ function onRaw(body) {
     else if (schema.includes('/dockingdenied/')) noteNearbyEvent('denied', m.MarketID, m.timestamp, { reason: m.Reason });
     else if (schema.includes('/commodity/')) noteNearbyEvent('market', m.marketId, m.timestamp);
     else if (isJournal && m.event === 'Docked') noteNearbyEvent('docked', m.MarketID, m.timestamp);
+  } catch { /* never break the feed */ }
+
+  // Nearby market prices and station facts (1.64.0): the commodity and Docked messages this already parses, kept
+  // for stations near the commander. Before the radius gate on purpose — a commodity message carries no position,
+  // and the store keeps it only when it knows where the market or its system is.
+  try {
+    if (schema.includes('/commodity/')) noteEddnCommodity(m);
+    else if (isJournal && m.event === 'Docked') noteEddnDocked(m);
   } catch { /* never break the feed */ }
 
   // Populated-systems upkeep — every arrival any reporting pilot makes (own included: the layer

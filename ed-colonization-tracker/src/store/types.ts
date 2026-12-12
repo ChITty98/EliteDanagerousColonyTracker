@@ -174,6 +174,10 @@ export interface AppSettings {
   overlayEnabled: boolean;
   /** "Worth mapping" DSS callouts on scan (credits, not colony value). Default on. */
   overlayMapAlerts?: boolean;
+  /** On-foot health warnings in the overlay (1.86.0). Default on. */
+  footHealthWarnings?: boolean;
+  /** The key the commander uses a medkit with, as they type it (1.86.0). Default H. The game's bindings are never read. */
+  medkitKey?: string;
   targetPopupEnabled?: boolean; // Show the global target-info pop-up (corner card) on any tab — default on
   copilotPopupEnabled?: boolean;
   radarThreshold?: number; // high-score radar layer threshold (composite rating) — default 70
@@ -207,6 +211,8 @@ export interface AppSettings {
   copilotApiCapUsd?: number; // monthly API spend cap in USD (default 100) — canned lines only once reached
   copilotOpinions?: boolean; // station opinions on docking clearance (API only; default on)
   copilotScreenshots?: boolean; // the co-pilot reads your F10 screenshots — describes, stores, sometimes remarks (API only; default on)
+  /** Read settlement terminals from F10 shots (1.92.0): lockers and key codes, with the co-pilot off too (API only; default on). Off = no terminal is kept or shown. */
+  terminalShots?: boolean;
 
   // Squadron-season comparison (manual — other members' contributions aren't journaled)
   squadronMateName?: string;

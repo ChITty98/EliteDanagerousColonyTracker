@@ -144,6 +144,21 @@ export function CopilotApiPanel({ settings, updateSettings }: {
             </span>
           </label>
 
+          {/* Its own switch (1.92.0), no part of the co-pilot: it works with the co-pilot off. */}
+          <label className="flex items-center gap-3 cursor-pointer">
+            <input
+              id="terminal-shots"
+              type="checkbox"
+              checked={settings.terminalShots !== false}
+              onChange={(e) => updateSettings({ terminalShots: e.target.checked })}
+              className="w-4 h-4 accent-primary"
+            />
+            <span className="text-sm text-foreground">
+              Read settlement terminals from F10 shots
+              <span className="text-muted-foreground"> — a terminal&rsquo;s lockers and key codes are kept for the settlement, with the co-pilot off too. With the co-pilot not reading screenshots, every F10 taken on foot at a settlement costs one read, terminal or not</span>
+            </span>
+          </label>
+
           <p className="text-xs text-muted-foreground">
             Each call sends that moment's prompt to Anthropic — and, when it reads a screenshot, a scaled copy of
             that shot; nothing else leaves this PC. Spend is counted from the

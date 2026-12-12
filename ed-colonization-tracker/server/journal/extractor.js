@@ -24,6 +24,7 @@ import {
 import {
   findCommodityByJournalName,
   findCommodityByDisplayName,
+  bareCommoditySymbol,
 } from './commodities.js';
 import { listJournalFiles } from './paths.js';
 
@@ -176,32 +177,65 @@ export function readNavRouteJson(journalDir) {
   return { timestamp: data.timestamp, route: data.Route };
 }
 
-/** Build a PersistedMarketSnapshot (colonisation-commodities subset + station meta). */
+/**
+ * The rows of a stored market read, from Market.json's items (readMarketJson): everything the station sells (stock
+ * and a buy price) or buys (demand and a sell price), with the galactic mean the game shows beside it. A commodity
+ * the dictionary lacks keeps its row under the game's bare symbol — the id a construction depot and the cargo file
+ * give it — never the raw "$..._name;" token.
+ */
+export function marketRowsFromRead(items) {
+  const rows = [];
+  for (const it of items || []) {
+    if (!it) continue;
+    const sells = it.stock > 0 && it.buyPrice > 0;
+    const buys = it.demand > 0 && it.sellPrice > 0;
+    if (!sells && !buys) continue;
+    const def = findCommodityByDisplayName(it.nameLocalised || it.name)
+      || findCommodityByDisplayName(it.name)
+      || findCommodityByJournalName(`$${String(it.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
+    const rawName = it.nameLocalised || it.name || 'unknown';
+    rows.push({
+      commodityId: (def && def.id) || bareCommoditySymbol(it.name || rawName),
+      name: (def && def.name) || rawName,
+      buyPrice: it.buyPrice,
+      stock: it.stock,
+      sellPrice: it.sellPrice,
+      meanPrice: it.meanPrice,
+      demand: it.demand,
+      category: it.category || '',
+    });
+  }
+  return rows;
+}
+
+/**
+ * A stored market read, whole, from what Market.json says: the rows above, and the pad and surface flags its station
+ * type implies. ONE builder for every path that saves a market read on a market change or a refresh (1.64.2). The
+ * Fleet Carrier page's Refresh had a thinner one of its own — dictionary goods in stock only, no demand side, a blank
+ * station type, no pad size — and replaced the watcher's full read of that station with it until the market was
+ * opened again.
+ */
+export function marketSnapshotFromRead(market) {
+  return {
+    marketId: market.marketId,
+    stationName: market.stationName,
+    systemName: market.systemName,
+    stationType: market.stationType || '',
+    // From the station type Market.json names: written false for every live snapshot before 1.60.18, so a Dodec
+    // wore the medium-pad badge on the needs table.
+    isPlanetary: PLANETARY_STATION_TYPES.has(market.stationType || ''),
+    hasLargePads: inferHasLargePads(market.stationType || ''),
+    commodities: marketRowsFromRead(market.items),
+    updatedAt: market.timestamp || new Date().toISOString(),
+  };
+}
+
+/** Build a PersistedMarketSnapshot (every row Market.json lists + station meta from the latest Docked events). */
 export function readMarketSnapshot(journalDir) {
   const market = readMarketJson(journalDir);
   if (!market || !market.items || market.items.length === 0) return null;
 
-  // Capture every item (sell-side + buy-side). Raw-name fallback when not in colonisation dict.
-  const commodities = [];
-  for (const item of market.items) {
-    const hasSale = item.stock > 0 && item.buyPrice > 0;
-    const hasDemand = item.demand > 0 && item.sellPrice > 0;
-    if (!hasSale && !hasDemand) continue;
-    const def =
-      findCommodityByDisplayName(item.nameLocalised || item.name) ||
-      findCommodityByDisplayName(item.name) ||
-      findCommodityByJournalName(`$${String(item.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
-    const rawName = item.nameLocalised || item.name || 'unknown';
-    commodities.push({
-      commodityId: (def && def.id) || String(item.name || rawName).toLowerCase().replace(/\s+/g, ''),
-      name: (def && def.name) || rawName,
-      buyPrice: item.buyPrice,
-      stock: item.stock,
-      sellPrice: item.sellPrice,
-      demand: item.demand,
-      category: item.category || '',
-    });
-  }
+  const commodities = marketRowsFromRead(market.items);
 
   // Pull station metadata from the most recent matching Docked event across the last 3 journal files
   let stationType = '';
@@ -255,7 +289,7 @@ export function resourceToCommodity(r) {
   const rawName = r.Name || 'unknown';
   // Slug for unknown commodities: strip `$` prefix and `_name;` suffix (was previously
   // a broken character class that removed every n/a/m/e letter from the id).
-  const fallbackId = rawName.replace(/^\$|_name;?$/gi, '').toLowerCase();
+  const fallbackId = bareCommoditySymbol(rawName);
   const fallbackName = rawName.replace(/^\$/, '').replace(/_name;?$/i, '').replace(/_/g, ' ');
   return {
     commodityId: (known && known.id) || fallbackId,

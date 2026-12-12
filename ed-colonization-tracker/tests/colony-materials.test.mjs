@@ -11,6 +11,7 @@ const scan = (at, name, materials, extra = {}) => ({ k: 'body', at, body: name, 
 const state = {
   projects: [{ systemName: HOME }],
   manualColonizedSystems: ['SPANSH ONLY', 'Nothing On File'],
+  knownSystems: { [HOME.toLowerCase()]: { systemName: HOME, coordinates: { x: 10, y: -20, z: 30.5 } } },
   journalExplorationCache: {
     1: { systemName: HOME, scannedBodies: [
       { bodyId: 1, bodyName: body('2 b'), subType: 'High metal content world', isLandable: true, distanceToArrival: 2817.4, atmosphereType: 'Thin Oxygen' },
@@ -21,10 +22,10 @@ const state = {
     9: { systemName: 'Somewhere Else', scannedBodies: [{ bodyId: 1, bodyName: 'Somewhere Else 1', isLandable: true }] },
   },
   scoutedSystems: {
-    1: { name: HOME, cachedBodies: [
+    1: { name: HOME, coordinates: { x: 99, y: 99, z: 99 }, cachedBodies: [
       { name: body('2 b'), isLandable: true, gravity: 0.4501, subType: 'High metal content world', distanceToArrival: 2817, materials: { Tungsten: 9.9, Iron: 20 } },
     ] },
-    2: { name: 'Spansh Only', cachedBodies: [
+    2: { name: 'Spansh Only', coordinates: { x: 1, y: 2, z: 3 }, cachedBodies: [
       { name: 'Spansh Only 1', isLandable: true, gravity: 0.10780024, subType: 'Rocky body', atmosphereType: null, distanceToArrival: 5018.44, updateTime: '2026-10-01 00:00:00', materials: { Tungsten: 1.384, Iron: 18.380018, Arsenic: 0 } },
       { name: 'Spansh Only 2', isLandable: true, subType: 'Rocky body', distanceToArrival: 12 },                     // landable, no figures anywhere
       { name: 'Spansh Only 3', isLandable: false, subType: 'Gas giant', materials: { Iron: 5 } },
@@ -105,13 +106,20 @@ describe('material exposure across the colony bodies', () => {
     expect(out.bodies.some((b) => b.body === body('4') || b.body === 'Spansh Only 2' || b.body === 'Spansh Only 3')).toBe(false);
   });
 
-  it('counts per colony system, and names the colonies with no bodies on file', () => {
+  it('counts per colony system, says where each one is, and names the colonies with no bodies on file', () => {
     expect(out.systems).toEqual([
-      { name: 'Nothing On File', bodies: 0, spansh: 0, unscanned: 0 },
-      { name: 'Spansh Only', bodies: 1, spansh: 1, unscanned: 1 },
-      { name: HOME, bodies: 2, spansh: 0, unscanned: 1 },
+      { name: 'Nothing On File', bodies: 0, spansh: 0, unscanned: 0, coords: null },                       // not on file: null, never 0,0,0
+      { name: 'Spansh Only', bodies: 1, spansh: 1, unscanned: 1, coords: { x: 1, y: 2, z: 3 } },          // only the scouting record has it
+      { name: HOME, bodies: 2, spansh: 0, unscanned: 1, coords: { x: 10, y: -20, z: 30.5 } },             // the journal's record wins
     ]);
     expect(out.empty).toEqual(['Nothing On File']);
+  });
+
+  it('takes a position only when all three coordinates are numbers (1.63.1)', () => {
+    const broken = { ...state, knownSystems: { [HOME.toLowerCase()]: { systemName: HOME, coordinates: { x: 10, y: null, z: 30.5 } } } };
+    expect(colonyMaterialBodies(broken, records, colonies).systems.find((s) => s.name === HOME).coords).toEqual({ x: 99, y: 99, z: 99 });   // falls back to scouting
+    const byName = { ...state, knownSystems: { 'some other key': { systemName: HOME.toUpperCase(), coordinates: { x: 4, y: 5, z: 6 } } } };
+    expect(colonyMaterialBodies(byName, records, colonies).systems.find((s) => s.name === HOME).coords).toEqual({ x: 4, y: 5, z: 6 });      // found by name, any case
   });
 
   it('matches system and body names whatever their case', () => {

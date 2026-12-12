@@ -1,4 +1,4 @@
-import { findCommodityByJournalName, findCommodityByDisplayName } from '@/data/commodities';
+import { findCommodityByJournalName, findCommodityByDisplayName, bareCommoditySymbol } from '@/data/commodities';
 import type { ProjectCommodity, KnownSystem, KnownStation, StationEconomy, MarketSnapshot, MarketItem, FSSSignal, FleetCarrierInfo, PersistedMarketSnapshot, PersistedMarketCommodity, BodyVisit } from '@/store/types';
 
 // ===== Journal Event Interfaces =====
@@ -1061,7 +1061,7 @@ export function resourceToCommodity(r: JournalResourceRequired): ProjectCommodit
   const rawName = r.Name || 'unknown';
   // Slug: strip `$` prefix and `_name;` suffix (was previously a broken character
   // class that removed every n/a/m/e letter from the id).
-  const fallbackId = rawName.replace(/^\$|_name;?$/gi, '').toLowerCase();
+  const fallbackId = bareCommoditySymbol(rawName);
   const fallbackName = rawName.replace(/^\$/, '').replace(/_name;?$/i, '').replace(/_/g, ' ');
   return {
     commodityId: known?.id || fallbackId,
@@ -1422,7 +1422,7 @@ export async function readMarketSnapshot(
       ?? findCommodityByJournalName(`$${(item.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
     const rawName = item.nameLocalised || item.name || 'unknown';
     commodities.push({
-      commodityId: def?.id ?? String(item.name || rawName).toLowerCase().replace(/\s+/g, ''),
+      commodityId: def?.id ?? bareCommoditySymbol(item.name || rawName),
       name: def?.name ?? rawName,
       buyPrice: item.buyPrice,
       stock: item.stock,
@@ -1826,7 +1826,7 @@ export async function estimateCarrierCargo(
           .map((item) => {
             const known = findCommodityByJournalName(item.name);
             return {
-              commodityId: known?.id || item.name.toLowerCase(),
+              commodityId: known?.id || bareCommoditySymbol(item.name),
               name: item.nameLocalised || known?.name || item.name,
               count: item.stock,
             };

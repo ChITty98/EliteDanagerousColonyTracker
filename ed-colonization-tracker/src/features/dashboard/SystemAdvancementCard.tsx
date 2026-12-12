@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useGalleryStore, type GalleryImage } from '@/store/galleryStore';
+import { useGalleryStore, isF10RollKey, type GalleryImage } from '@/store/galleryStore';
 import { getSystemTierFromPoints, getTierProgressFromPoints, formatPopulation, type TierInfo } from './tierUtils';
 
 interface InstallationCounts {
@@ -101,7 +101,8 @@ export function SystemAdvancementCard({ system, tonnage, bodyCount, distFromSol,
     const tiles: GalleryImage[] = [];
     for (const [key, imgs] of Object.entries(galleryImages)) {
       const usable = notUtility(imgs);
-      if (!key.startsWith(`${base}:`) || usable.length === 0) continue;
+      // The F10 roll is not pictures of the place (1.63.2): a cockpit view or a station screen is never a hero tile.
+      if (!key.startsWith(`${base}:`) || isF10RollKey(key) || usable.length === 0) continue;
       tiles.push(usable[0]);
       if (tiles.length >= 4) break;
     }

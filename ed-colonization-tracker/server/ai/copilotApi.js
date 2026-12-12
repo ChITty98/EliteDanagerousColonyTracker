@@ -256,7 +256,7 @@ function recordError() {
  * @param {object} [o.schema]      JSON schema → structured output; the parsed object comes back as `json`
  * @param {number} [o.maxTokens]   thinking + answer together
  * @param {number} [o.timeoutMs]
- * @param {'line'|'opinion'|'screenshot'} [o.purpose]  what the call was for — the tally splits by it
+ * @param {'line'|'opinion'|'screenshot'|'terminal'} [o.purpose]  what the call was for — the tally splits by it
  * @param {{ mediaType: string, data: string }[]} [o.images]  base64 images sent before the text (screenshots)
  * @returns {Promise<{ text: string, json: any, inTokens: number, outTokens: number, costUsd: number, durationMs: number, stopReason: string|null }>}
  */

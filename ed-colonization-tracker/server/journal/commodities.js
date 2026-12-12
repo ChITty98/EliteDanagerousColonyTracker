@@ -49,6 +49,16 @@ export const COMMODITIES = [
   { id: 'cropharvesters', journalName: '$cropharvesters_name;', name: 'Crop Harvesters', category: 'medium', planetaryOnly: false },
   { id: 'autofabricators', journalName: '$autofabricators_name;', name: 'Auto-Fabricators', category: 'medium', planetaryOnly: false },
   { id: 'geologicalequipment', journalName: '$geologicalequipment_name;', name: 'Geological Equipment', category: 'medium', planetaryOnly: false },
+  // Medium — the consumer goods a tourism settlement asks for (added 2026-11-15 from the depot event of a
+  // Large Tourism Settlement: 108 to 933 t of each). None is surface-only: the commander's own market reads
+  // show each for sale at orbital stations.
+  { id: 'animalmeat', journalName: '$animalmeat_name;', name: 'Animal Meat', category: 'medium', planetaryOnly: false },
+  { id: 'beer', journalName: '$beer_name;', name: 'Beer', category: 'medium', planetaryOnly: false },
+  { id: 'coffee', journalName: '$coffee_name;', name: 'Coffee', category: 'medium', planetaryOnly: false },
+  { id: 'fish', journalName: '$fish_name;', name: 'Fish', category: 'medium', planetaryOnly: false },
+  { id: 'liquor', journalName: '$liquor_name;', name: 'Liquor', category: 'medium', planetaryOnly: false },
+  { id: 'tea', journalName: '$tea_name;', name: 'Tea', category: 'medium', planetaryOnly: false },
+  { id: 'wine', journalName: '$wine_name;', name: 'Wine', category: 'medium', planetaryOnly: false },
   // Light (under 100 tons)
   { id: 'superconductors', journalName: '$superconductors_name;', name: 'Superconductors', category: 'light', planetaryOnly: false },
   { id: 'computercomponents', journalName: '$computercomponents_name;', name: 'Computer Components', category: 'light', planetaryOnly: false },
@@ -94,6 +104,18 @@ export function findCommodityByJournalName(journalName) {
 export function findCommodityByDisplayName(displayName) {
   if (!displayName) return undefined;
   return COMMODITY_BY_DISPLAY_NAME.get(String(displayName).toLowerCase());
+}
+
+/**
+ * The game's bare symbol for a commodity however it is written: "$Beer_Name;" and "beer" both give "beer".
+ *
+ * It is the id a commodity the dictionary LACKS is stored under, by every reader (1.64.1). The construction
+ * depot and the cargo file always produced it; a market read produced the raw token, so a project line for
+ * "beer" never met a market's "$beer_name;" — no source on the project page, nothing on the Sources page,
+ * never offered by Buy Here. One rule, one id: the dictionary's id when it carries the commodity, else this.
+ */
+export function bareCommoditySymbol(raw) {
+  return String(raw || '').trim().toLowerCase().replace(/^\$/, '').replace(/_name;?$/, '').replace(/\s+/g, '');
 }
 
 /**

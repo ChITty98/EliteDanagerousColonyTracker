@@ -27,7 +27,7 @@ import {
   resourceToCommodity,
 } from './journalReader';
 import { resolveSystemName } from './spanshApi';
-import { findCommodityByJournalName } from '@/data/commodities';
+import { findCommodityByJournalName, bareCommoditySymbol } from '@/data/commodities';
 import { handleFSDJump, handleDocked, handleScanEvent, handleFSSAllBodiesFound, handleChatCommand, handleConstructionComplete, handleStationDockSummary, emitNpcThreatOverlay, postCompanionEvent } from './overlayService';
 
 const POLL_INTERVAL_MS = 2000;
@@ -375,10 +375,14 @@ function processCargoUpdates(parsed: ReturnType<typeof parseJournalLines>): void
       });
     }
   }
-  // ShipyardSwap also switches the active ship
+  // ShipyardSwap also switches the active ship — when it is the newer word on WHICH ship (1.64.2). The journal writes
+  // the swap and then the new ship's Loadout a second or two later; applied last whatever the order, the swap left the
+  // record with the id and hull only, and everything that reads the flown ship's hold fell back to the Settings figure.
   if (parsed.shipyardSwapEvents.length > 0) {
     const sw = parsed.shipyardSwapEvents[parsed.shipyardSwapEvents.length - 1];
-    if (sw.ShipID != null && sw.ShipType) {
+    const lo = parsed.loadoutEvents.length > 0 ? parsed.loadoutEvents[parsed.loadoutEvents.length - 1] : null;
+    const loadoutStands = !!lo && lo.ShipID != null && (lo.ShipID === sw.ShipID || String(lo.timestamp || '') > String(sw.timestamp || ''));
+    if (sw.ShipID != null && sw.ShipType && !loadoutStands) {
       useAppStore.getState().setCurrentShip({
         shipId: sw.ShipID,
         type: sw.ShipType,
@@ -1220,7 +1224,7 @@ async function pollCompanionFiles(dirHandle: FileSystemDirectoryHandle): Promise
               .map((item) => {
                 const known = findCommodityByJournalName(item.name) || findCommodityByJournalName(`$${(item.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
                 return {
-                  commodityId: known?.id || item.name.toLowerCase(),
+                  commodityId: known?.id || bareCommoditySymbol(item.name),
                   name: item.nameLocalised || known?.name || item.name,
                   count: item.stock,
                 };

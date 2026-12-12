@@ -4,7 +4,9 @@ import { FC_MAX_CAPACITY } from '@/store/types';
 import { sseSubscribe, sseBusStatus } from '@/services/sseBus';
 import { SightingCard } from './SightingCard';
 import { ChecklistCard } from './ChecklistCard';
+import { OnFootCard } from './OnFootCard';
 import { DomainTasksCard } from './DomainTasksCard';
+import { ArrivalBriefingCard, useArrivalBriefing } from './ArrivalBriefingCard';
 import {
   computeNeedsContent,
   computeScoreContent,
@@ -68,6 +70,13 @@ export function CompanionPage() {
   const [actionLabel, setActionLabel] = useState('');
   const [lastTarget, setLastTarget] = useState<CompanionEvent | null>(null);
   const [lastDockSummary, setLastDockSummary] = useState<CompanionEvent | null>(null);
+  // The arrival briefing (1.64.0): stands from the moment a station is targeted until the ship leaves it.
+  const briefing = useArrivalBriefing();
+  // The station the briefing last covered: its Welcome banner must not come back once the briefing ends.
+  const [briefedMarket, setBriefedMarket] = useState<number | null>(null);
+  useEffect(() => {
+    if (briefing && briefing.station.marketId != null) setBriefedMarket(briefing.station.marketId);
+  }, [briefing]);
   const [threatAlert, setThreatAlert] = useState<CompanionEvent | null>(null);
   const threatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
@@ -536,8 +545,11 @@ export function CompanionPage() {
         </div>
       )}
 
-      {/* Dock Welcome banner — persistent until next jump */}
-      {lastDockSummary && (() => {
+      {/* Arrival briefing — from the nav lock to the undock. It takes the Welcome banner's place; the banner
+          still shows for a dock the briefing does not cover. */}
+      {briefing ? (
+        <ArrivalBriefingCard briefing={briefing} dockSummary={lastDockSummary} />
+      ) : lastDockSummary && lastDockSummary.marketId !== briefedMarket && (() => {
         const ord = (n: number) => {
           if (n >= 11 && n <= 13) return `${n}th`;
           const s = n % 10;
@@ -695,6 +707,9 @@ export function CompanionPage() {
       </div>
       </aside>
       <div className="lg:order-1 min-w-0">
+      {/* On foot — what the active target still needs, and the visit in progress */}
+      <OnFootCard />
+
       {/* Exploration checklist — current system, self-checking */}
       <ChecklistCard />
 

@@ -61,6 +61,14 @@ journal-stats.json
 chain-watch.json
 mining-annotations.json
 colony-gallery.json
+colony-gallery-shots.json
+eddn-markets.json
+bgs-ticks.json
+dark-lepus*
+lepus-art/
+onfoot.json
+settlement-terminals.json
+settlement-terminals.unreadable-backup.json
 backups/
 backups - Copy/
 app-icon.ico

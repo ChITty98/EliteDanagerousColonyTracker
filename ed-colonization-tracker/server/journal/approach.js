@@ -43,7 +43,15 @@ export const EASY_DEG = 45;         // under this, INCREASE SPEED may be said
 export const VERDICT_WITHIN_S = 5;  // the straight projection to the line held on every run within this many seconds of it, and failed once at eight
 export const SLOW_MARGIN_S = 4;     // INCREASE SPEED: this many seconds of countdown above the fastest run's at the same altitude
 export const FLOOR_QUIET_M = 40000; // below this the countdown climbs on every good run; INCREASE SPEED stays quiet
-export const FLAT_LOW_M = 150000;   // the countdown word, DECREASE SPEED, is said only below this: every throw-out collapsed there
+export const FLAT_LOW_M = 150000;   // DECREASE SPEED is said from the line down to here and never below: under it the collapse is seconds off and the word cannot be acted on (1.64.2 — it used to be said ONLY below this)
+// The speed words read the countdown over the last two fixes, not one: a one-second closing rate jumps (0:10, 0:07, 0:11,
+// 0:05 on consecutive fixes of one descent) and the words flipped with it. Replayed over every Panther port approach on file
+// (2026-11-13: 345 runs, 13 thrown out): DECREASE SPEED first shows at a median 544 km (was 133 km), with 12 to 20 s left on
+// the thrown-out runs (was 6 to 12); INCREASE SPEED lands within two seconds of a reading of 0:06 or under on 2 runs (was 13).
+export const SLOW_ON_CD = 5;        // DECREASE SPEED starts at this steady countdown or under, after a hot or a sharp entry
+export const SLOW_OFF_CD = 7;       // and holds until the steady countdown is back to this
+export const FAST_MIN_CD = 8;       // INCREASE SPEED needs a steady countdown of at least this
+export const FAST_FIXES = 3;        // on this many fixes in a row; and it is never said after a hot entry
 export const GEOMETRY_FLOOR_M = 200000; // below this the angle to the glide point only measures the glide point approaching; a run opened on the line gets its angle verdict from the first look above it
 // The entry by the countdown the commander flies by, beside the angle. Every Panther port approach on file replayed through
 // these rules (2026-11-10: 300 runs, 10 thrown out): crossed the line at 0:06 or under, 6 of 92 thrown out; at 0:07 or over,
@@ -100,7 +108,7 @@ let idleTimer = null;
 let lastFigures = null;
 // The overlay's memory: the countdown a second ago; the verdict on the entry by the angle; whether it crossed hot, and
 // whether the crossing itself has been read; whether the descent is dropping short.
-const liveState = { prevCd: null, entryVerdict: null, entryHot: null, lineRead: false, short: false };
+const liveState = { prevCd: null, entryVerdict: null, entryHot: null, lineRead: false, short: false, slowOn: false, fastRun: 0 };
 let noFixSamples = 0;
 let idleFixes = []; // the last few idle fixes: { key, dist, alt } — a run opens only when they close on one target
 let unknownPlace = null; // heading for a place that is not on file: { alt, ship } from the last idle fix, the hull read once
@@ -172,7 +180,7 @@ function shipNow(ctxShip) {
   return { type, name: friendlyShip(type), ident: sh.ident || null, shipId: sh.shipId ?? null };
 }
 function openRun({ at, body, bodyId, system, systemAddress, openedBy, target, ship, openedInCruise }) {
-  liveState.prevCd = null; liveState.entryVerdict = null; liveState.entryHot = null; liveState.lineRead = false; liveState.short = false;
+  liveState.prevCd = null; liveState.entryVerdict = null; liveState.entryHot = null; liveState.lineRead = false; liveState.short = false; liveState.slowOn = false; liveState.fastRun = 0;
   unknownPlace = null;
   if (run) abandon('new approach');
   run = {
@@ -479,6 +487,10 @@ function liveFigures(s) {
   const prev = run.samples.length >= 2 ? run.samples[run.samples.length - 2] : null;
   const rangeM = hudRange(s);
   const countdownS = prev ? hudCountdown(s, prev) : null;
+  // The countdown the speed words read: the range against how fast it closed over the last TWO fixes. The one-fix figure
+  // above is the one shown, as the HUD shows it; it is too jumpy to hang a word on.
+  const prev2 = run.samples.length >= 3 ? run.samples[run.samples.length - 3] : null;
+  const steadyCd = (prev2 ? hudCountdown(s, prev2) : null) ?? countdownS;
   const refCd = shortest && s.alt != null ? countdownAtAltitude(shortest.samples, s.alt) : null;
   return {
     runId: run.id, target: run.target ? { key: run.target.key, name: run.target.name, kind: run.target.kind } : null,
@@ -486,7 +498,7 @@ function liveFigures(s) {
     lat: s.lat, lon: s.lon, hdg: s.hdg, radius: s.radius,
     secondsToTarget, vsShortestS, vsShortestAltM, lineAltM: lineAltM == null ? null : Math.round(lineAltM), lineDeg,
     rangeM: rangeM == null ? null : Math.round(rangeM), countdownS: countdownS == null ? null : Math.round(countdownS * 10) / 10, refCountdownS: refCd == null ? null : Math.round(refCd * 10) / 10,
-    ...coachLine(phase, s, ref, vsShortestS, countdownS, refCd),
+    ...coachLine(phase, s, ref, vsShortestS, countdownS, refCd, steadyCd),
     refShip: shortest && shortest.ship ? { type: shortest.ship.type, name: shortest.ship.name, same: ref.sameShip } : null,
     at: s.at,
   };
@@ -499,13 +511,15 @@ function liveFigures(s) {
  * straight projection's reach — ON TRACK, ENTRY SHARP (the crossing would need SHARP_DEG or more to the fastest run's glide
  * point), ENTRY TOO SHARP (RED_DEG or more), ENTRY TOO EARLY (under EARLY_DEG: far out and low). At the line the crossing's
  * own countdown is read, and the verdict on the entry — ENTRY HOT first, else the one by the angle — stays up for
- * LINE_READ_S. In orbital cruise, after a hot or a sharp entry and below FLAT_LOW_M, from the countdown the commander already watches:
- * DECREASE SPEED at 0:05, or 0:06 and falling, for as long as it lasts. DROPPING SHORT
- * between SHORT_HIGH_M and SHORT_LOW_M while the pad is under SHORT_DEG below the ship; INCREASE SPEED when the geometry is
- * easy, the ship is above FLOOR_QUIET_M and the countdown runs SLOW_MARGIN_S or more above the fastest run's at this
- * altitude; ON TRACK otherwise. No speeds, no angles on the HUD.
+ * LINE_READ_S. In orbital cruise, after a hot or a sharp entry, from the countdown the commander already watches, steadied
+ * over two fixes: DECREASE SPEED from the line down to FLAT_LOW_M once it reads SLOW_ON_CD or under, held until it is back
+ * to SLOW_OFF_CD; below FLAT_LOW_M the word is never said, and nothing is shown while the countdown still reads that low.
+ * DROPPING SHORT between SHORT_HIGH_M and SHORT_LOW_M while the pad is under SHORT_DEG below the ship; INCREASE SPEED when
+ * the geometry is easy, the ship is above FLOOR_QUIET_M, the entry was not hot, and the steady countdown has read FAST_MIN_CD
+ * or over and SLOW_MARGIN_S or more above the fastest run's at this altitude on FAST_FIXES fixes in a row; ON TRACK
+ * otherwise. No speeds, no angles on the HUD.
  */
-function coachLine(phase, s, ref, vsShortestS, countdownS, refCd) {
+function coachLine(phase, s, ref, vsShortestS, countdownS, refCd, steadyCd = countdownS) {
   const km = (m) => (m == null ? '—' : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
   const rec = ref && ref.recommendation;
   const cr = rec && rec.cruise;
@@ -562,9 +576,20 @@ function coachLine(phase, s, ref, vsShortestS, countdownS, refCd) {
     const riskyEntry = hotEntry || sharpEntry;
     if (hotEntry) detail.push('hot entry');
     if (liveState.entryVerdict && !(hotEntry && liveState.entryVerdict === 'ON TRACK')) detail.push(liveState.entryVerdict === 'ENTRY TOO SHARP' ? 'entry too sharp' : liveState.entryVerdict === 'ENTRY SHARP' ? 'sharp entry' : liveState.entryVerdict === 'ENTRY TOO EARLY' ? 'early entry' : 'entry on track');
-    // The countdown words live below FLAT_LOW_M: every throw-out collapsed there, and a 0:05 above it has never hurt a run.
-    const low = s.alt != null && s.alt < FLAT_LOW_M;
-    const slow = riskyEntry && low && shown != null && (shown <= 5 || (shown === 6 && falling));
+    // The speed words (1.64.2), from the steady countdown. DECREASE SPEED is said where it can still be acted on: from the
+    // line down to FLAT_LOW_M, once the countdown is at SLOW_ON_CD or under, and it holds until the countdown is back to
+    // SLOW_OFF_CD. It used to be said ONLY below FLAT_LOW_M, six to twelve seconds before the collapse on the runs that were
+    // thrown out ("decrease speed when I can't"). Down there it is now never said, and while the countdown still reads
+    // SLOW_ON_CD or under nothing is shown: ON TRACK would be untrue. INCREASE SPEED was said on a single jumpy reading, one
+    // second after a 0:05 ("increase speed when I'm already close to 0:05"): it now waits for FAST_FIXES steady readings of
+    // FAST_MIN_CD or over, and is never said after a hot entry.
+    const steady = steadyCd == null ? null : Math.round(steadyCd);
+    const canAct = s.alt != null && s.alt >= FLAT_LOW_M;
+    liveState.slowOn = canAct && riskyEntry && steady != null && (steady <= SLOW_ON_CD || (liveState.slowOn === true && steady < SLOW_OFF_CD));
+    const slow = liveState.slowOn;
+    const pastActing = !canAct && steady != null && steady <= SLOW_ON_CD;
+    const fastNow = need != null && need < EASY_DEG && s.alt != null && s.alt > FLOOR_QUIET_M && refCd != null && steadyCd != null && steadyCd >= refCd + SLOW_MARGIN_S && steady >= FAST_MIN_CD && !hotEntry;
+    liveState.fastRun = fastNow ? (liveState.fastRun || 0) + 1 : 0;
     // CURL ROUTE ADVISED is retired (1.62.7). The commander never curls by design, and replayed over the file the call showed
     // on 74 of 300 Panther port approaches, 65 of which landed, at the site's usual time. The countdown that raised it says
     // DECREASE SPEED for as long as it lasts; the red-zone geometry is said once, as ENTRY TOO SHARP at the line.
@@ -577,7 +602,8 @@ function coachLine(phase, s, ref, vsShortestS, countdownS, refCd) {
     if (slow) word = 'DECREASE SPEED';
     else if (atLine && (hotEntry || liveState.entryVerdict)) word = hotEntry ? 'ENTRY HOT' : liveState.entryVerdict; // how the crossing went, for LINE_READ_S
     else if (liveState.short) word = 'DROPPING SHORT';
-    else if (need != null && need < EASY_DEG && s.alt != null && s.alt > FLOOR_QUIET_M && refCd != null && countdownS != null && countdownS >= refCd + SLOW_MARGIN_S) word = 'INCREASE SPEED';
+    else if (pastActing) word = null; // too low to act on a speed word, and too fast to call it on track
+    else if (liveState.fastRun >= FAST_FIXES) word = 'INCREASE SPEED';
     else if (need != null) word = 'ON TRACK';
     if (!cr) note = 'no reference yet at this target';
   } else if (phase === 'Glide' || phase === 'Normal flight') {

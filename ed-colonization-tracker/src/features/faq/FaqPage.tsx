@@ -32,6 +32,16 @@ const faqItems: FaqItem[] = [
           usual until a site has three glides on file); the corridor is nominal until three clean glides set your own. Runs
           live in <code>approach-runs.jsonl</code> next to the exe.
         </p>
+        <p className="mt-2">
+          In orbital cruise the overlay may show one of two speed words. Both read the countdown on your HUD,
+          steadied over two seconds because the one-second figure jumps. <strong>DECREASE SPEED</strong> shows
+          after a hot or a sharp entry once that countdown is at 0:05 or under, from the line down to 150 km,
+          and stays until it is back to 0:07. Below 150 km it is not said, and while the countdown still reads
+          0:05 or under down there the line is left blank. <strong>INCREASE SPEED</strong> shows above 40 km,
+          while the pitch needed to your fastest run&rsquo;s glide point is under 45&deg;, after three readings
+          in a row of 0:08 or over that are also at least four seconds above your fastest run&rsquo;s at that
+          altitude, and never after a hot entry.
+        </p>
       </>
     ),
   },
@@ -924,6 +934,27 @@ const faqItems: FaqItem[] = [
   },
   {
     category: 'Projects & Data',
+    question: 'A commodity my build needs sits under "Other" on the project page. Why?',
+    answer: (
+      <>
+        <p>
+          The project page lists every commodity the construction depot asks for. The app keeps its
+          own list of colonisation commodities to group them into Heavy, Medium and Light; a
+          commodity that is not on that list yet is shown in an <strong>Other</strong> group after
+          Light. Nothing else is different about it: its tonnage counts, it is matched against the
+          hold and the carrier, and the project page, the Sources page and Buy Here find it in your
+          market reads.
+        </p>
+        <p className="mt-2">
+          Before 1.64.1 such a line was not drawn at all. A Large Tourism Settlement asks for seven
+          goods no other building had asked for (Animal Meat, Beer, Coffee, Fish, Liquor, Tea,
+          Wine), and the page showed 14 of its 21 lines. Those seven are on the list now, in Medium.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'Projects & Data',
     question: 'Why do station types sometimes reset after syncing?',
     answer: (
       <p>
@@ -1198,7 +1229,556 @@ const faqItems: FaqItem[] = [
     ),
   },
 
+  // --- On Foot ---
+  {
+    category: 'On Foot',
+    question: 'What does the On Foot page do, and how does the pickup list know what I need?',
+    answer: (
+      <>
+        <p>
+          It keeps two things for on-foot work. The <strong>pickup list</strong> is what the upgrade you are working
+          toward still needs. The <strong>log</strong> is every time on the ground, from leaving the ship to boarding
+          it again.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>The target</strong> &mdash; pick it on the page or on the 2nd Screen card: a suit or weapon grade, a suit or weapon modification, or an Odyssey engineer step. On the page it is an open chooser with five tabs (1.89.0). <em>Suits</em> and <em>Weapons</em> are a grid: a row for each suit or weapon maker, a column for each grade step, each square saying &ldquo;ready&rdquo; or how many kinds are still to find; the step you are on, from your last loadout, is outlined, and a maker&rsquo;s row names your own weapons of that make. <em>Suit mods</em>, <em>Weapon mods</em> and <em>Engineers</em> are buttons, the ready ones first, then the fewest still to find, with a box to type part of a name or of an engineer&rsquo;s. What you picked shows above it with a Clear button. The 2nd Screen card keeps a drop-down, sorted the same way.</li>
+          <li><strong>What you hold</strong> &mdash; read from the game&rsquo;s own ship locker and backpack files, so it is as current as the game. Items that belong to a mission are not counted.</li>
+          <li><strong>Where to look</strong> &mdash; each item lists where it turns up by the codes on a settlement&rsquo;s buildings (CMD, HAB, IND, LAB, MED and so on): lockers for goods and components, data ports for data. It also lists the places your own journals show you picked it up before.</li>
+          <li><strong>On the overlay</strong> &mdash; step out after a landing and the missing items show in game with where to look. Each one that goes into the backpack ticks its line down, and a last line says when everything is in hand. When an on-foot mission&rsquo;s target is met, a line names the station to return to.</li>
+          <li><strong>The log</strong> &mdash; the settlement and who holds it, the mission, kills that paid a bounty by enemy type, what was picked up, downloaded, used and thrown. Getting into the SRV and back out is the same outing. A walk around a port where nothing was taken or shot at is left out.</li>
+          <li><strong>The walk</strong> &mdash; a landing can show the track you walked, north up, with a mark for each kill, pickup and download. The track comes from the surface tracker, which adds a point about every 15 m.</li>
+        </ul>
+        <p className="mt-2">
+          <strong>Why kills say &ldquo;at least&rdquo;:</strong> a kill that pays no bounty leaves nothing in the
+          journal. Two figures are exact: kills with a bounty, and a massacre mission&rsquo;s own count when the game
+          reports its target met. Together they give a floor, never a total.
+        </p>
+        <p className="mt-2">
+          Recipes and where things turn up are from the Elite Dangerous Odyssey Materials Helper by Jixxed; item
+          names are from EDCD/FDevIDs. The figures are Frontier&rsquo;s.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'On Foot',
+    question: 'How does the on-foot health warning work?',
+    answer: (
+      <>
+        <p>
+          While you are on foot outside the social areas, the app reads the game&rsquo;s status file four times a
+          second and puts a warning in the in-game overlay, large and mid-screen, before your health is critical
+          (1.86.0). It needs EDMCModernOverlay, like every other overlay line.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>First loss of health</strong> &mdash; amber, <em>TAKING DAMAGE 90%</em>, for four seconds, and again at each further loss. It is the earliest sign the status file gives: the file has no figure for the suit&rsquo;s shield.</li>
+          <li><strong>60% or less</strong> &mdash; red, <em>HEALTH 55%: HIT H</em>, for six seconds at each loss.</li>
+          <li><strong>35% or less, or the game&rsquo;s own low-health flag</strong> &mdash; a red block with <em>CRITICAL: HIT H NOW</em>. It stays up until you heal.</li>
+          <li><strong>Medkits</strong> &mdash; each warning says how many you hold, from the same backpack count the pickup list uses, or <em>NO MEDKITS</em> when you hold none.</li>
+          <li><strong>The key</strong> &mdash; H unless you type another in Settings, under In-Game Overlay. It is only ever what you type: the game&rsquo;s bindings are not read.</li>
+          <li><strong>Where it is silent</strong> &mdash; in a concourse, in a hangar and in the ship. An on/off switch is in Settings beside the key.</li>
+          <li><strong>The test button</strong> &mdash; <em>Test health warnings</em> in Settings shows the three, four seconds each, wherever you are, so you can judge their size and place while standing safe.</li>
+          <li><strong>The fight log</strong> &mdash; during a fight, every change of health and of the game&rsquo;s status flags is printed to the exe&rsquo;s window with its time, starting with the half minute before the first hit. It ends once health has not changed for half a minute.</li>
+        </ul>
+        <p className="mt-2">
+          The three levels are first settings, to be tuned from a logged fight. The status file gives a health figure
+          and no figure or flag for the suit&rsquo;s shield, as the journal manual documents it: the fight log is
+          there to show whether any flag follows the shield. From the status file the app takes its time, health,
+          oxygen and the two flag fields, and nothing else.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'On Foot',
+    question: 'Is there a map while I am walking around a settlement?',
+    answer: (
+      <>
+        <p>
+          Yes (1.90.0). While you are on the ground after a landing, the 2nd Screen&rsquo;s On Foot card and the
+          &ldquo;On foot now&rdquo; card on the On Foot page draw the walk as it happens, north up.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>The green dot</strong> &mdash; where you stand, with a pointer the way you face. It is your position as the game&rsquo;s status file gives it, asked for again every three seconds.</li>
+          <li><strong>The blue line</strong> &mdash; your track on this visit. The tracker keeps a point about every 15 m walked, so a dashed line joins the last kept point to the dot.</li>
+          <li><strong>The marks</strong> &mdash; a triangle where the ship landed, a dashed ring at the settlement&rsquo;s centre, an amber dot for each pickup, a blue diamond for each download, a red cross for each bounty kill.</li>
+          <li><strong>The fainter grey lines</strong> &mdash; your tracks and pickup spots from the latest six earlier visits to the same settlement. They widen the picture only within 500 m of the settlement&rsquo;s centre.</li>
+          <li><strong>The line under the map</strong> &mdash; which way you face, and how far the ship is and in which direction.</li>
+        </ul>
+        <p className="mt-2">
+          It draws where you have been, not the buildings: the game gives no plan of a settlement. A walk around a
+          port has no map, because the game gives no position inside a station.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'On Foot',
+    question: 'Can the app keep the key codes from a settlement terminal?',
+    answer: (
+      <>
+        <p>
+          Yes (1.91.0), from a screenshot. The game writes nothing about a terminal to its journal, so the codes
+          exist only on the screen. Open the terminal&rsquo;s <em>Facilities</em> screen, select a room and press F10.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>What is read</strong> &mdash; the lockers of the room that is selected and the key code printed under each, exactly as printed. A locker with no code printed is kept as having none. One shot reads one room.</li>
+          <li><strong>Where it shows</strong> &mdash; on the in-game overlay for about 20 seconds, down the left; on the 2nd Screen&rsquo;s On Foot card; and on the &ldquo;On foot now&rdquo; card, each room with when it was read.</li>
+          <li><strong>Where it is kept</strong> &mdash; per settlement, in <code>settlement-terminals.json</code> beside the app, and shown again the next time you are on foot there.</li>
+          <li><strong>What it needs</strong> &mdash; the Anthropic API picked in Settings, with a key file beside the app, and &ldquo;Read settlement terminals from F10 shots&rdquo; switched on (it is on unless you switch it off). It costs one read per shot, inside the monthly spend cap.</li>
+          <li><strong>With the co-pilot off</strong> (1.92.0) &mdash; it still works. An F10 taken while you are on foot at a settlement is read for a terminal only: nothing is described, kept on the photo or said. Every such shot costs a read, whether or not it shows a terminal, and the tally in Settings counts them as &ldquo;Terminal reads&rdquo;. A shot taken anywhere else is not read.</li>
+          <li><strong>With the co-pilot reading your screenshots</strong> &mdash; that one read takes the terminal in too; there is no second read.</li>
+        </ul>
+        <p className="mt-2">
+          Not known: whether a code is the same on a later visit, which is why every room shows its date. A locker is
+          not placed on the map: the terminal names the room, not where it is.
+        </p>
+      </>
+    ),
+  },
+
+  // --- Dark Lepus (the add-on game) ---
+  {
+    category: 'Dark Lepus',
+    question: 'What is Dark Lepus, and what is the simulation?',
+    answer: (
+      <>
+        <p>
+          Dark Lepus is a game on top of the game. You run a shadow network of that name from Bay 42a, an off-the-books
+          bay at a port or outpost your aligned faction controls. The page shows one of two runs, picked with the switch under its
+          title. <strong>Your run</strong> is played from your own game: the game&rsquo;s journal moves it (the next entry).
+          The <strong>Simulation</strong> is played from its own strip of controls above the tabs, with a button for each
+          thing the journal would report, on a save of its own (<code>dark-lepus-sim.json</code>): it is there so the rules and the numbers
+          can be tried and tuned without flying, and nothing done in it touches your run. Everything below is the same in
+          both. The page has six tabs: Board, Agents, Hangar, Bay 42a, Ledger and Journal; a count beside a tab&rsquo;s
+          name means something there is waiting for you.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>Void coins and salvage</strong> &mdash; two currencies, neither to do with your credits. Coins are the rare one: an on-foot mission you complete yourself for the aligned faction mints 5. Salvage is the everyday one: every mission your agents win brings some. The next entry says what each buys.</li>
+          <li><strong>The bay</strong> &mdash; costs 9 coins, bought while docked at a port or outpost the aligned faction controls, with Allied standing: somewhere with a concourse, where on-foot mission givers stand, never a settlement, a fleet carrier or a megaship (1.80.0). Everything below happens only while you are docked at it.</li>
+          <li><strong>Recruits</strong> &mdash; once you have the bay, a candidate may approach on every other dock at a station with a faction (a 1 in 3 chance, never at a carrier). You see their specialization and five skills, each ranked on one of the game&rsquo;s own ladders, and what whoever reads for the bay makes of them, in a few words (1.83.0): with the keeper reading, his face says it, and hovering over it or tapping it gives his words. The agent&rsquo;s card keeps that read. How far to trust it is yours to learn. Taking one on costs 1 coin (2 for an experienced one, 3 for a senior), passing is free, and the offer is gone at your next dock. A recruit reports 10 minutes of play time later with the entry hull that fits their work, if the hangar has a berth. The roster starts at 3.</li>
+          <li><strong>Names</strong> &mdash; a candidate&rsquo;s first name and surname are each drawn from a hundred (1.84.0; there were 28). Neither is given twice in a run until all hundred have been used, and a candidate never shares a first name or a surname with anyone on your books.</li>
+          <li><strong>The gate</strong> &mdash; one action per dock at the bay, and only for a dock made 5 minutes of play time or more after the last action. Launching and coming straight back opens nothing, and does not count as another dock for recruiting either. Sending teams, passing on the board, and a training session taken as the action each use it. Buying, repairing and collecting debriefs do not. Sending is one action however many teams go (1.83.0): once a team has gone, more can go on the rest of the board while you are still docked, and whatever is not taken goes when you leave. Anyone left at the bay feels it then, once.</li>
+          <li><strong>Mission opportunities</strong> &mdash; they come and go (1.74.0). New ones come up by chance at a dock at the bay that counts: now and then with the Intel and roster track at its start, often at its first level, usually at its second, and at every dock at its top. What nobody took up lapses when the day turns. A breakout for someone held, or a cover-up the bay has cause for, is offered whenever there is cause. On the Board they are folded to one line (how many, which, and whether anyone is ready to go) until you open them.</li>
+          <li><strong>The board</strong> &mdash; three missions to choose between, each with its own risk and level, and one of them always work a ready agent specializes in. Each card says what a win brings in salvage, the chance of a coin, and whether the work is high profile. Pick a mission, then up to three ready agents, give each a seat in a ready ship, and say who takes the riskiest job. Before you send anyone you are shown the master&rsquo;s read of the team&rsquo;s chances, with what is for the team and what is against it, and the same team can be tried against each mission. What is up stays until you send a team, pass, or the day turns: docking again does not redraw it.</li>
+          <li><strong>Levels and skill fit</strong> &mdash; every mission has a level: a rank on the same ladder as the skills, drawn within three ranks of the best rank a ready agent holds in the job&rsquo;s own main skill (1.83.0; it was the best rank in any skill, which put most work beyond the roster in its weaker trades). So now and then a job is well beneath the team, and now and then well beyond it. The riskiest job is the job&rsquo;s main work, so whoever takes it is the one measured against that level in the main skill, at 4 points a rank; the second skill goes by the team&rsquo;s best, at 2. Both are added above the job and taken off below it. Someone more than two ranks below the job in every skill it names, and in Piloting, adds nothing to the odds and is likelier to be hurt, but still learns from going. No team gets more than 90%, except where a ship lifts that ceiling (the ships entry).</li>
+          <li><strong>The riskiest job</strong> &mdash; one agent takes it, and it is the main work of the mission: the Stealth work on a heist, the lead ship on a ship massacre. Your best in that skill gives the team its best chance. Anyone weaker costs it 4 points for each rank they are below your best, and learns the most: 50% more than the others. Whoever takes it is also 50% more likely to be hurt if the way out goes wrong, takes a degree more heat on high-profile work, and is the likeliest to be the one who does not come back when someone does not. On on-foot work theirs is the weapon that counts.</li>
+          <li><strong>The master&rsquo;s read</strong> &mdash; you are never shown a team&rsquo;s chances as a figure. The bay&rsquo;s master gives a word on the job: NO WAY, Could get lucky I suppose, Yeah maybe, Probably, or Might be too easy for that crew; and a word on the way out: rough, could go either way, or clean. The word can be wrong. Each mission on the board carries its own error, set when it goes up and kept while it is there, so asking again changes nothing. With the keeper reading, his face says the word when you pick a team: hover over it or tap it for his words (1.83.0). The keeper&rsquo;s read is rough; a veteran made master reads better, and each level of the Intel and roster track sharpens it, through fair and good to sharp. A gamble among a question&rsquo;s choices gets the master&rsquo;s word too. The dice go by the true chances, which show only with &ldquo;show what is hidden&rdquo;.</li>
+          <li><strong>Three phases</strong> &mdash; a mission is 10, 20 or 40 minutes of play time for low, medium or high risk: getting in (a quarter of it), the job (half) and getting out (a quarter). Getting in and out is flown: your best pilot against the mission&rsquo;s level, better with the right hull and the right kind of pilot for the approach. On-foot massacres, the two ship missions and breakouts go in loud (a battle hull, a Combat pilot); everything else goes in quiet (a smuggler hull, an Evasion pilot). The right hull for the approach adds 12 points getting in and out, a team in nothing but the opposite kind loses 10, and a general hull is neutral either way (1.79.0: the right hull was 7). A team seen going in finds the job 15 points harder and the way out 10; a failed job makes the way out 10 harder again.</li>
+          <li><strong>Who flies</strong> &mdash; every ship sent has a pilot, chosen when the team is seated, or else the best pilot aboard (1.76.0). Getting in and getting out are measured on whoever flies the ship the riskiest job rides in, and an Evasion or Combat pilot&rsquo;s edge counts only when that pilot is the one flying. On work done on foot, whoever takes the riskiest job goes in on foot, so someone else aboard their ship flies it, unless they are alone in it. On ship work (a ship assassination, a ship massacre, smuggling) the riskiest job is flying the lead ship, so whoever takes it flies it. The debrief says who flew them in.</li>
+          <li><strong>Questions</strong> &mdash; when a phase goes wrong the team asks what to do and <em>holds</em> until you answer, however long that takes. You can answer from this page anywhere, not only at the bay. Seen going in: press on, change the approach, or pull them out for 3 coins. A job going wrong: cut losses or push through. A way out gone hot: run it, lie low, or buy a way out for 2 coins. About one clean entry in four turns up an opening: stick to the job or go for more (a harder job, twice the salvage, a coin twice as likely).</li>
+          <li><strong>The pilot&rsquo;s skill</strong> &mdash; getting in and getting out start at 85%, 75% or 65% by risk. The pilot&rsquo;s Piloting moves that 7 points for each rank over or under the job, and a specialist flying the approach (an Evasion pilot on quiet work, a Combat pilot on loud) adds 15, up to 90%, or the ceiling the ship lifts (1.77.0, 1.78.0). A pilot also counts when the way out does go wrong: a tenth less harm for each rank over the job, a specialist counting one more, and a tenth more for each rank under, from 60% to 150% of it: injuries, ships lost or damaged, and the chance of a death.</li>
+          <li><strong>Who a death falls on</strong> &mdash; it can fall on anyone who went, and when a ship is destroyed, on someone aboard it (1.77.0). A ship in poor shape makes a death likelier by as much as it makes losing the ship: 1.2 times worn, 1.6 times damaged, 2.2 times failing. The agent on the riskiest job is three times as likely as each of the others to be the one, but it is never locked on them. Lying low on a hot way out takes the mission&rsquo;s whole play time again and halves the harm, and that includes the chance of a death (1.76.0).</li>
+          <li><strong>A death</strong> &mdash; the debrief opens with them (1.76.0): their face, their record, how it happened and who did it, and the last word from whoever worked with them most. o7 folds it down to a line; the wall on the Bay 42a tab keeps the whole of it. The crew behind it get a name.</li>
+          <li><strong>Settling the score</strong> &mdash; everyone who worked with the fallen wants that crew, the closest the longest. While anyone does, a &ldquo;Settle the score&rdquo; mission is on the board whatever the dice say, except while a team is out settling it (1.83.0): high risk, loud, Combat first, at the level of the mission they were killed on. It pays nothing. A team with someone who wants them gets an edge on it, as much as a specialist&rsquo;s. Won, the score is settled: the wall says who did it, and everyone who went earns the Settled ribbon. Left alone, it cools after a few daily ticks and is let go, unsettled. A ship that was an agent&rsquo;s own and is destroyed is a score the same way, with its owner the one who wants them (1.77.0); their card says &ldquo;Wants revenge on&rdquo; the crew, and until when.</li>
+          <li><strong>Daring</strong> &mdash; some agents are daring, hidden like every trait (1.77.0). After a clean way in with no opening, the boldest on a team may want to push a mission a step riskier: low to medium, or medium to high, never past high. You can let them (the job and the way out get as hard as the riskier work&rsquo;s, and a win pays and teaches as it does) or rein them in (nothing changes, and they do not like it). The most daring sometimes do not ask, and the debrief says so. Pushed to high risk, a mission can kill, as any high-risk work can.</li>
+          <li><strong>Hot heads and hardened ones</strong> &mdash; these are professionals: nobody grieves on the clock, and nobody works worse for it. But an agent who has not lost anyone before is not careful while a score is open: a degree of heat on every mission they go on until it is settled or let go. Each loss they live through, and long service, hardens them: they let a score go sooner and stop drawing heat over it. Their card says so.</li>
+          <li><strong>Out on a mission</strong> &mdash; on the Agents tab an agent&rsquo;s line says which phase their team is in and the play time to go, that it is holding for your word, or that it is back with the debrief waiting (1.77.0). A click on it opens the Board.</li>
+          <li><strong>Dates</strong> &mdash; the page dates a run&rsquo;s days as the game does: the real date, 1,286 years on (1.77.0). A simulation counts from the day it began, your run from when its day last turned. The header shows the run&rsquo;s current date.</li>
+          <li><strong>Debriefs</strong> &mdash; collected at the bay, free, and listed in the order the teams came home (1.84.0): those waiting to be collected the first home first, and those you have read the latest home first, whatever order they were sent or collected in. A coin a won mission pays shows in the Journal too, with where it came from (1.79.0). Nobody is hurt, picked up or killed, and no ship is damaged or destroyed, unless the way out went wrong. The debrief brings the salvage and any coin, grows the skills the job used (most for the agent on the riskiest job and for anyone working above their own rank), and lands whatever the mission cost: heat, wear, damage, injuries, an arrest. One death at most, and outside high-risk work nobody dies unless the team was sent with less than a 30% chance.</li>
+        </ul>
+        <p className="mt-2">
+          <strong>Next dock</strong> passes one haul loop of play time and docks you at the bay; the day turns by
+          itself every 8 docks. The daily tick heals an injury, cools heat, eases the bay&rsquo;s exposure and cleans a
+          ship&rsquo;s title. <strong>Fast-forward</strong> plays many haul loops in one go, in a plain fixed way: it sends its
+          best team on whichever mission gives the best chance (it goes by the true chances, not the master&rsquo;s read), passes when that chance is under 50%, gives every
+          question the plain answer, bails whoever is held, repairs a ship under half condition and goes dark when the
+          bay is critical. It buys no levels, gear or training. <strong>The dice</strong>: tick &ldquo;show what is hidden&rdquo; to
+          see every roll, the sealed results, and what each agent hides. The same seed and the same clicks replay the
+          same game. The numbers behind all of it are starting guesses, kept in one file,{' '}
+          <code>server/lepus/rules.js</code>.
+        </p>
+        <p className="mt-2">
+          A save from an earlier build is carried forward the first time this one opens it, and a copy of the old file
+          is kept beside it (<code>dark-lepus-sim.v3-backup.json</code>). Not built yet: the shadow cast and its
+          scenes, the legend, the hunt, crew upkeep, and shadowing an agent yourself.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: how do I play it from my own game?',
+    answer: (
+      <>
+        <p>
+          Pick <strong>Your run</strong> under the page&rsquo;s title, choose your aligned faction and begin. The list is the
+          factions the game&rsquo;s journal has shown your standing with, the ones you are Allied with first; nothing is
+          typed in. The choice holds for the whole run. It starts at zero: nothing you did before it began counts. From
+          then on only the game moves it. There is no panel of buttons, and the dice are never shown.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>Docks</strong> &mdash; every dock is read, with the faction that runs the station. A fleet carrier has no faction, so nobody approaches you there. Loading back into the game where you logged out is the same dock, not a new one.</li>
+          <li><strong>Leaving</strong> &mdash; the bay&rsquo;s work is done while you are docked at it. Once you undock, sending a team, collecting a debrief, buying and repairing all wait for your next dock there. Answering a team&rsquo;s question and taking on a candidate work from anywhere.</li>
+          <li><strong>Play time</strong> &mdash; counted from the journal while a game is loaded. A quiet stretch counts for 2 minutes at most, so time spent parked or away from the keyboard is not play time. A mission&rsquo;s 10, 20 or 40 minutes and the 5-minute gate between bay actions run on it.</li>
+          <li><strong>Coins</strong> &mdash; an on-foot mission you complete for your aligned faction mints 5, once for each mission.</li>
+          <li><strong>The day</strong> &mdash; turns with the galaxy&rsquo;s daily tick. With no tick seen it turns 24 hours after it last did, and never twice within 12 hours. Time away is not counted against you: a week away is one day turned when you come back, not seven.</li>
+          <li><strong>With the app closed</strong> &mdash; what the game wrote meanwhile is read when the app next starts: the docks, the play time and any mission completed all count.</li>
+          <li><strong>A candidate</strong> &mdash; approaches at a dock, as in the simulation, and is gone at your next dock. Answer on the Board tab before then.</li>
+          <li><strong>Your name, and what it never reads</strong> &mdash; it reads your commander name, to say whose run it is (your call, 1.73.0). It never reads your credit balance. If another commander plays on the same computer, their sessions are read past, their name is never kept, and the Journal tab says your run is waiting.</li>
+        </ul>
+        <p className="mt-2">
+          The Journal tab shows what the journal last said: where it has you, your play time, the last line read, and when
+          the day last turned. Your run is kept in <code>dark-lepus.json</code> beside the app. &ldquo;Put this run aside&rdquo;, at
+          the foot of that tab, stops it and keeps a copy (<code>dark-lepus.abandoned-backup.json</code>); a new run
+          then starts at zero.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: what are the station’s people, errands and the contact’s work?',
+    answer: (
+      <>
+        <p>They are your own work at the bay&rsquo;s station, and only your run has them: each is proved by something the game writes to its journal.</p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>The station&rsquo;s people</strong> &mdash; the bartender, the Pioneer Supplies trader and your aligned faction&rsquo;s contact. The game writes no names to its journal, so you type each one as the game shows it, in the panel beside the tabs. A name is taken, on your word, once the journal has had you on foot at that station (out of your ship while docked there). Until you name someone the page only ever speaks of their role. A name can be changed later.</li>
+          <li><strong>Bay 42a needs them known</strong> &mdash; the bay can be bought only at a station where all three are named. So it needs a station with a concourse: a settlement has no bar to name anyone at.</li>
+          <li><strong>Errands</strong> &mdash; a small job from the keeper, for 300 salvage. One comes up with a dock at the bay (one made 5 minutes of play time or more after the last that counted), one a day at most, and only one is open at a time. It asks you to buy anything at Pioneer Supplies at the bay&rsquo;s station, or to sell or trade anything at the bar there, and it is paid the moment the journal shows it. Passing on one costs nothing; the next comes after the day turns.</li>
+          <li><strong>An untried proof</strong> &mdash; a trade at the bar is marked untried until one has registered in your run. If yours does not show, pass on the errand: nothing is lost.</li>
+          <li><strong>The contact&rsquo;s work</strong> &mdash; now and then (a 1 in 6 chance at a dock at the bay that counts, with nothing already on offer) your aligned faction&rsquo;s contact has work that pays a prize on top of the mission&rsquo;s own 5 coins: 3 coins more, a hull for the hangar with its title clean, or the next level of one of the bay&rsquo;s tracks. The card says which.</li>
+          <li><strong>What counts</strong> &mdash; an on-foot mission for your aligned faction, taken while you are docked at the bay&rsquo;s station, and completed. The game does not say who offered a mission, only which faction it was for. A mission that fails or is abandoned leaves the offer standing. An offer nobody takes up lapses after 3 daily ticks, and after one ends there is nothing from the contact for 3 daily ticks. Passing on it is free.</li>
+          <li><strong>A prize that cannot be given</strong> &mdash; if the hangar has no berth for the hull when the mission is done, it is paid at the hull&rsquo;s price in coins; if the track is already at its top, 3 coins.</li>
+          <li><strong>While the bay is dark</strong> &mdash; no errand and no contact&rsquo;s work comes up.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: what happens when the roster is full, and who can be the master?',
+    answer: (
+      <>
+        <p>
+          A candidate still approaches when every seat is taken, at the same rate as before, and is still gone at your
+          next dock. Taking them on then means making room, and it is settled on their card, wherever you met them.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>In someone&rsquo;s place</strong> &mdash; an agent who is not out on a mission is let go, and the candidate has their seat: the release (1 coin) and the recruit&rsquo;s own price. Their ship stays in the hangar.</li>
+          <li><strong>A bigger roster</strong> &mdash; the next level of the Intel and roster track, bought from the card: 3, 5 or 8 coins plus the recruit&rsquo;s. The roster goes from 3 to 4, 5 and 6, and the level brings whatever else it brings.</li>
+          <li><strong>A new master</strong> &mdash; an agent is made the bay&rsquo;s master, which takes them off the roster: 1 coin plus the recruit&rsquo;s.</li>
+          <li><strong>A veteran&rsquo;s future</strong> &mdash; someone who is standing down still fills a seat until it is settled. Their card offers master (free), the 07 (1 coin, if the reserve is empty) or walk (free), with the recruit&rsquo;s coin on top. They are never let go for a coin.</li>
+          <li><strong>Fast-forward</strong> &mdash; never makes room. It takes a candidate only when a seat is free.</li>
+        </ul>
+        <p className="mt-2"><strong>The master, at any time.</strong> Any agent can be made master at the bay, from their card on the Agents tab, when they are not out on a mission, being held, or still on their way. It costs 1 coin before their time is up and nothing once they are standing down. What a master is worth follows who they were:</p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>The lift</strong> &mdash; a rank in the master&rsquo;s best skill, for anyone ranked under the master in it. A master who is a Soldier teaches nothing to a Gladiator.</li>
+          <li><strong>The read</strong> &mdash; a master reads a team as well as a veteran once they have flown 50 missions, half as much closer from 10, and no better than the keeper under that.</li>
+          <li><strong>Who works well under them</strong> &mdash; the card names who would work better and who worse, from the missions each has done with them.</li>
+          <li><strong>No mood, no traits</strong> &mdash; a master is off the roster for good, and nothing about it troubles them again.</li>
+        </ul>
+        <p className="mt-2"><strong>Close-knit agents.</strong> A hidden trait, in degrees like the others. Each agent takes the roster as they find it the day they join, and a full starting crew of three troubles nobody. When someone is taken on past the size they are used to:</p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>A little close-knit</strong> &mdash; they say so once, mind it that day, and are used to it.</li>
+          <li><strong>More</strong> &mdash; they sour over a spell of eight bay actions, and then get used to the new size.</li>
+          <li><strong>A great deal</strong> &mdash; they never get used to it. They stay sour for as long as the roster is bigger than when they joined, and give notice in the end. Bringing the roster back down, or keeping their spirits up some other way, is what holds them.</li>
+          <li><strong>A comrade let go</strong> &mdash; a close-knit agent also takes it badly when someone they have worked with is let go, twice over when the two had done five missions or more together. Someone made master, kept as the 07, or walking out on good terms has not been let go.</li>
+          <li><strong>Who counts</strong> &mdash; only agents on the roster. The master and the 07 neither add to its size nor mind it.</li>
+        </ul>
+        <p className="mt-2">
+          Measured at a pace of 7.5 minutes a loop over 100 docks (1.72.0): growing the roster from three to six with
+          nobody looked after loses about one and a half agents to a sour spell; a fine address for whoever is unhappy
+          brings that to about three quarters of one. Jealousy adds little to either, about one agent in twenty runs.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: what is “What needs you”, and how do I give it pictures?',
+    answer: (
+      <>
+        <p>
+          One list of whatever is waiting on you, the most pressing first, so that docking at the bay does not mean reading
+          five tabs. It shows as a card at the top of the Dark Lepus page, and as a panel that pops up top right on
+          whatever page of the app is open.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>The order</strong> &mdash; Orion ahead of everything (1.85.0: the reckoning at the dock it comes at, Orion&rsquo;s hounds through the door, Orion at the door), then a mission event (a team holding for your word, the bay close to being found, a team back with its debrief), a candidate, something that has come up at the bay, your own work at the station (an errand, the contact&rsquo;s work), an agent who needs you (standing down, notice given, being held, unhappy), then upkeep (ships and gear to repair, exposure that is high).</li>
+          <li><strong>When it pops up</strong> &mdash; when you dock at the bay with anything waiting. A team&rsquo;s question and a candidate pop at once, wherever you are, because neither can wait: the candidate is gone at your next dock.</li>
+          <li><strong>Acting from it</strong> &mdash; a team&rsquo;s question is answered on the panel itself, and so is something that has come up at the bay, while you are docked there. Everything else has one button, to the tab that deals with it.</li>
+          <li><strong>When it goes</strong> &mdash; by itself after 45 seconds, unless a team is waiting on an answer, or when you dismiss it. It follows your run once that has begun, else the simulation, and it never draws over the Dark Lepus page, which shows the same list.</li>
+        </ul>
+        <p className="mt-2">
+          <strong>Pictures.</strong> Each kind of thing has a plain emblem until you give it a picture. Make a folder named{' '}
+          <code>lepus-art</code> beside the app and put a <code>.png</code>, <code>.jpg</code> or <code>.webp</code> in it under
+          one of these names; it shows the next time that thing comes up, with no restart. They are shown square (96 pixels
+          on the panel, 36 in the list) and cropped to fit, so a square picture of 512 pixels a side is plenty.
+          A <strong>wide</strong> picture (at least 1.3 times as wide as it is tall, such as a 16:9 render or a screenshot)
+          is shown differently on the pop-up panel (1.87.0): as a banner across its top, in place of the square, when
+          it is the picture of the item that leads the panel. The list on the Dark Lepus page keeps the squares.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><code>seen</code>, <code>opening</code>, <code>wrong</code>, <code>hot</code> &mdash; a team&rsquo;s four questions: seen going in, an opening, the job going wrong, the way out hot.</li>
+          <li><code>back</code> &mdash; a team is back with its debrief. <code>exposed</code> &mdash; the bay is close to being found.</li>
+          <li><code>candidate</code> &mdash; someone wants in. <code>errand</code> and <code>contact</code> &mdash; your own work at the station.</li>
+          <li><code>veteran</code>, <code>notice</code>, <code>held</code>, <code>sour</code> &mdash; an agent standing down, giving notice, being held, or unhappy. The <code>held</code> picture also heads a held agent&rsquo;s card (1.83.0), shown wide there.</li>
+          <li><code>keeper</code>, <code>keeper-easy</code>, <code>keeper-probably</code>, <code>keeper-maybe</code>, <code>keeper-unsure</code>, <code>keeper-no</code> &mdash; the keeper&rsquo;s face (1.83.0): as he is, on the Bay 42a tab&rsquo;s master line, and for each of his words: in place of the word when you pick a team, beside it on teams out and debriefs, and on a candidate&rsquo;s read. A word with no picture yet shows as words. Shown round.</li>
+          <li><code>master-f</code> and <code>master-m</code>, each also with <code>-easy</code>, <code>-probably</code>, <code>-maybe</code>, <code>-unsure</code> and <code>-no</code> (as in <code>master-f-easy</code>) &mdash; the master&rsquo;s face (1.88.0), for an agent who holds the master&rsquo;s seat. The game keeps no gender for anyone, so you pick: the Bay 42a tab&rsquo;s master line shows both faces, and tapping one shows the master with it everywhere the keeper&rsquo;s face would be. Tap the other at any time to change it. It is kept with that master, so whoever takes the seat next starts with none picked, and it chooses a picture and nothing else. Until one is picked, and for any word with no picture yet, the master&rsquo;s read shows as words.</li>
+          <li><code>repair</code> &mdash; ships or gear to mend. <code>event</code> &mdash; something has come up at the bay. <code>hunt</code> and <code>reckoning</code> &mdash; Orion closing in, and the run&rsquo;s end (1.85.0).</li>
+        </ul>
+        <p className="mt-2">
+          <strong>Pictures across the tabs and of the ships</strong> (1.73.0), in the same folder and the same way. A tab without
+          its own picture shows the hangar&rsquo;s until it has one, and with neither looks as it always did.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><code>hangar</code> &mdash; the Hangar tab, and every tab still without its own. <code>training</code> &mdash; the Bay 42a tab. <code>board</code> &mdash; the Board.</li>
+          <li><code>bunks</code>, <code>cabins</code>, <code>quarters</code> &mdash; the Agents tab, following the level the den&rsquo;s rooms are fitted to.</li>
+          <li><code>hull-sidewinder</code>, <code>hull-eagle</code>, <code>hull-adder</code>, <code>hull-cobra_mk_v</code>, <code>hull-vulture</code>, <code>hull-type_8</code>, <code>hull-python</code>, <code>hull-fer_de_lance</code>, <code>hull-corsair</code>, <code>hull-anaconda_mk_ii</code>, <code>hull-kestrel_mk_ii</code>, <code>hull-caspian_explorer</code> &mdash; a ship&rsquo;s picture, also as <code>.svg</code>, in place of its drawn icon: a wedge for a general hull, a fighter, or a hauler, sized by tier.</li>
+          <li><code>agent-marksman-1</code> to <code>agent-marksman-8</code>, and the same for every specialization (<code>combat_pilot</code>, <code>evasion_pilot</code>, <code>enforcer</code>, <code>infiltrator</code>, <code>lifter</code>, <code>spy</code>, <code>saboteur</code>, <code>persuader</code>, <code>advocate</code>) &mdash; a face in place of an agent&rsquo;s drawn one (1.82.0: eight for each, from four). Each agent is given one of their own when they approach: never one an agent of their kind on the books is wearing, the least worn first, so pictures 1, 2 and 3 are given first and one comes round again only after its wearer has gone. The memorial wall keeps the face of the dead. An agent whose picture has not been made yet keeps a drawn face rather than borrowing another&rsquo;s. Square pictures suit it best: they are shown round.</li>
+          <li>The nine ship drawings the folder starts with are from the <em>Elite Ships Colouring Book 2025</em> by CMDR Qohen Leth / Marc Milon, under the <a className="underline" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">Creative Commons Attribution-NonCommercial-ShareAlike 4.0</a> licence. Changed for this app: each is cut from its page, without its name or the page&rsquo;s mark. They stay on your computer: the folder is kept out of the app&rsquo;s repository.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: why is an agent pleased or unhappy, and what counted on a mission?',
+    answer: (
+      <>
+        <p><strong>Why they feel as they do.</strong> Everything that moves an agent&rsquo;s mood is remembered with its cause, and each cause fades as the mood it made eases.</p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>On their card</strong> &mdash; once their mood is some way from even, a line under their name gives the one or two things that weigh most: &ldquo;Unhappy: left at the bay while others went, and did not like the ship they were given.&rdquo; It reads Pleased, In good heart, On their mind or Unhappy, by how far it has gone.</li>
+          <li><strong>They tell you</strong> &mdash; an agent who turns sour says so, and why, in &ldquo;What happened&rdquo; and on the what-needs-you list, once for each sour spell. One who gives notice says what weighs on them.</li>
+          <li><strong>What it can be</strong> &mdash; the work or the lack of it, the ship they were given, training (their own, or others&rsquo; when they have had less), missions going well or badly, their own ship and who flies it, the company they were sent in, being hurt or picked up, the bay&rsquo;s exposure, their rooms or their address, a bigger roster, a comrade let go, others being favoured, a quarrel and who you backed in it, a day off given or refused.</li>
+          <li><strong>Training and attention</strong> &mdash; a session pleases whoever is trained. A jealous agent who has had fewer sessions minds one going to someone else, and lets it go once they have had one of their own (1.77.0). Being left at the bay counts only when a team goes without them, never for someone else&rsquo;s training.</li>
+          <li><strong>What stays hidden</strong> &mdash; the traits behind it, and how strongly an agent holds each. The reason is how you learn them.</li>
+        </ul>
+        <p className="mt-2"><strong>What counted.</strong> Every debrief, won or failed, ends with up to four lines in words and ranks, never points:</p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>What helped most</strong> &mdash; the two largest things for the team: the agent on the riskiest job against the mission&rsquo;s level, the second skill, the flying, a specialization, the hull, the weapon, a second ship, the form they left in. When that agent&rsquo;s own part was the largest, it says they carried it, and their service record says so too.</li>
+          <li><strong>What was against them</strong> &mdash; the two largest things on the other side: a skill under the job, the wrong hull, a ship sent out damaged, heat, being seen going in, going for more.</li>
+          <li><strong>How close it was</strong> &mdash; never in doubt, a near thing, against the odds, it nearly held, or bad luck. Nothing when it went about as expected.</li>
+          <li><strong>The master&rsquo;s word</strong> &mdash; when what you were told was a word away from the truth and well away from it, the debrief says the job was harder, or easier, than the master said.</li>
+        </ul>
+        <p className="mt-2">
+          It is taken from what the team&rsquo;s chances were made of when they left, which is now kept on the mission. Debriefs
+          collected before 1.71.0, and a team pulled out, have none.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: what are long odds, and what comes up at the bay?',
+    answer: (
+      <>
+        <p>
+          <strong>Long odds.</strong> A mission on the board is long odds when even the best team you could send on it, from
+          everyone ready, gets &ldquo;Could get lucky, I suppose&rdquo; or &ldquo;NO WAY&rdquo; from the master. The board marks it,
+          with what it pays: won anyway, 1 coin for certain, 2 for NO WAY, on top of whatever else the mission pays. It is judged
+          as the team leaves, on everyone ready then, so a thin team sent while someone better sits at the bay is not long
+          odds. Breakouts and cover-ups never are. Sent anyway, it costs what any mission that goes wrong costs.
+        </p>
+        <p className="mt-2">
+          <strong>What comes up at the bay.</strong> Now and then, at a dock at the bay that counts (1 in 5, one a day at
+          most, never while the bay is dark), a short situation comes up, with an answer that always asks nothing. It is on
+          &ldquo;What needs you&rdquo; and answered there while you are docked at the bay. Left unanswered, it is let lie when
+          the day turns.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>An inspector</strong> asks why the bay draws the power it does &mdash; pay 300 salvage or a coin; send your best ready agent in Politics to talk (exposure down 5, or up 5 if it goes badly); or let it lie (up 2).</li>
+          <li><strong>Two of yours have fallen out</strong> &mdash; back one (pleased) against the other (not); send them out together next (a mission won together mends it, a failure makes it worse); or let it lie (both sour a little). Two with a failed mission behind them are likelier to be the two. The Journal names the two, and when they are to go out together next, each carries a pill saying who with, on the Agents tab and where a team is picked, until they have gone (1.84.1).</li>
+          <li><strong>A day off</strong> &mdash; whoever is most worn asks. Given, they are away 20 minutes of play time and come back rested and pleased; refused, they mind a little.</li>
+          <li><strong>A crate off someone&rsquo;s manifest</strong> &mdash; take it (400 salvage, exposure up 3), or leave it.</li>
+          <li><strong>A hull with a dirty title</strong> &mdash; an entry hull for 600 salvage or a coin, clean in 2 daily ticks. Not with the hangar full.</li>
+          <li><strong>Talk about pad 42</strong> &mdash; lie low (this dock&rsquo;s action; exposure down 6), have the keeper deal with it (1 coin; down 10), or let it lie (one time in three it sticks: up 5).</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: are some candidates better than others, and do agents get jealous?',
+    answer: (
+      <>
+        <ul className="list-disc ml-5 space-y-1">
+          <li><strong>Ordinary</strong> &mdash; most candidates, for 1 coin. What they can become is hidden, as it always was.</li>
+          <li><strong>Experienced</strong> &mdash; about 1 candidate in 8, for 2 coins. They start at the fourth or fifth rank of their own skill, better in the rest, and are never one who stops short.</li>
+          <li><strong>Senior</strong> &mdash; about 1 candidate in 25, for 3 coins. They start at the sixth or seventh rank of their own skill, and that skill can go all the way to the top of the ladder; Elite III above it is a coin, as for anyone.</li>
+          <li><strong>How you know</strong> &mdash; the candidate&rsquo;s card and &ldquo;What needs you&rdquo; say experienced or senior. With the roster full, making room is priced with their own coins on top.</li>
+          <li><strong>How often</strong> &mdash; measured at 7.5 minutes a loop: about 16 candidates by dock 100. An experienced one turned up in 41% of runs by dock 30 and 87% by dock 100; a senior in 21% by dock 30 and 55% by dock 100.</li>
+        </ul>
+        <p className="mt-2">
+          <strong>Jealousy</strong> is a sixth hidden trait, in degrees like the others. A jealous agent minds someone else
+          being given what they have not got: a residence, a better grade of weapon or suit, the master&rsquo;s role over a
+          longer record of their own, or a place on the roster bought for more coins than theirs. They mind it once each
+          time, by how jealous they are, and say so (&ldquo;thinks others are being favoured&rdquo;). Given the same, they let
+          it go. Nobody minds being passed over for a master who is standing down, which costs nothing.
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: what do coins and salvage buy?',
+    answer: (
+      <>
+        <p>Major things cost coins. Light upgrades and repairs cost salvage. There is no rate between the two, but a coin can always be paid in place of a salvage price: one coin covers any one repair, grade, check or tick, whatever its size, and the coin button sits beside the salvage one. Salvage never buys what coins buy.</p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>Where coins come from</strong> &mdash; 4 for each on-foot mission you complete for the aligned faction (1.80.0: it was 5), and 6 for one you complete for a rival of it. A mission for any other faction pays nothing. A mission your agents win pays 1 coin (3 on high-risk work) only now and then, by the mission&rsquo;s level from the bottom of the ladder to the top: 1, 1, 2, 3, 5, 8, 13, 21, 34, 55 and 89%. A mission that was long odds for everyone you had ready pays 1 coin for certain when it is won, 2 when the master&rsquo;s word was NO WAY, on top of that.</li>
+          <li><strong>What coins buy</strong> &mdash; Bay 42a (9); a recruit (1, an experienced one 2, a senior 3); making an agent the master before their time is up (1); a hull (1, 2, 3 or 4 by tier); a level on one of the bay&rsquo;s tracks (3, then 5, then 8); a training session (1, or the dock&rsquo;s action); the doctor (1); bail (1, 2 after high-risk work, 1 less with an Advocate ready); keeping a veteran on as the 07 (1, and 1 for each mission they do); letting an agent go (1); Elite III in one skill (1); a daily tick off a ship&rsquo;s title cleaning (1); pulling a team out (3); buying a team a way out (2).</li>
+          <li><strong>Where salvage comes from</strong> &mdash; every won mission: 100 for low risk, 200 for medium, 300 for high, and 100 more for every three levels of the mission. 150% with the hull the job wants (1.79.0: it was 125%), 50% when only the opposite kind went, the same with a general hull, and 200% when the team went for more. Breakouts and cover-ups bring none: they pay in what they fix.</li>
+          <li><strong>What salvage buys</strong> &mdash; ship repairs (8, 14, 20 or 26 a point of condition by tier, a tenth more for each earlier repair of that ship); a grade of gear (300 times the grade) and its repair (100 times the grade); a potential check (500, or 250 at the assessor&rsquo;s second level); a daily tick off a title cleaning (500). Each of these can be paid with one coin in its place. Scrapping a hull returns 100 to 400.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: how do ships, gear and Bay 42a’s levels work?',
+    answer: (
+      <>
+        <ul className="list-disc ml-5 space-y-1">
+          <li><strong>Twelve hulls, four tiers</strong> &mdash; entry: Sidewinder (general, 1 seat), Eagle (battle, 1), Adder (smuggler, 2). Second: Cobra Mk V (3), Vulture (2), Type-8 Transporter (1). Third: Python (2), Fer-de-Lance (2), Corsair (2). Top: Anaconda Mk II (3), Kestrel Mk II (1), Caspian Explorer (4). A hull&rsquo;s tier adds 3 points a tier wherever it is flown: on the way in and out when it suits the approach, and on a mission that wants its kind of hull, where a general hull&rsquo;s tier counts too. On-foot work counts only the seats.</li>
+          <li><strong>Berths</strong> &mdash; the bay&rsquo;s own pad holds 4 hulls of the entry tier. Anything bigger needs an Operation Runner, which is the first level of the ships track: 4 more berths for a hull of any tier, and 4 more with a second Runner.</li>
+          <li><strong>Title cleaning</strong> &mdash; a bought hull above the entry tier waits while its title is cleaned: one daily tick, two for the top tier. A coin or 500 salvage takes a tick off.</li>
+          <li><strong>Attention</strong> &mdash; a hull of the third tier or the top one draws it: a degree of heat for whoever flies it and a point of exposure for the bay, every mission.</li>
+          <li><strong>Condition</strong> &mdash; every mission wears a ship 6 points, and 18 when it failed (1.77.0: it was 3 and 9); the maintenance track brings that down to 5, 4 and 3. When a way out goes wrong a ship is damaged 30, 45 or 60 times in a hundred for low, medium or high risk, 50% more often after a failed mission, and loses 25 to 45 points. Sound is 75 and up, worn 50, damaged 25, failing below that. A ship can be sent in any state: worn costs 5 points on the way in and out, damaged 12 and failing 20, the same on a flown job (1.78.0: it was 2, 6 and 12). On a bad way out a worn ship is 1.5 times as likely to be destroyed, a damaged one 2.2 times and a failing one 3 times, and everyone aboard it is that much likelier to come back hurt. A pilot with 8 missions in a ship, and a ship with 20, have a small edge.</li>
+          <li><strong>A ship of their own</strong> &mdash; a ship one agent has flown on six missions becomes theirs (1.77.0), and the debrief, their record and the ship&rsquo;s card say so. The board seats them at its controls unless you name someone else. Flying it they get 5 points getting in and out, in place of the 2 for a ship they know, and a tenth less harm when the way out goes wrong, as a rank of Piloting would give. They like to fly it, and mind someone else flying it or bringing it home hurt. Destroyed while they are on the roster, it is a score like a death: the wall names the crew behind it, its owner wants revenge, and a &ldquo;Settle the score&rdquo; mission goes on the board.</li>
+          <li><strong>General and specialist hulls</strong> &mdash; each tier has a general hull, a battle hull and a smuggler hull (1.79.0: the page called the last two fighter and cargo room). A general hull is the baseline: it is never the wrong hull for any mission. A specialist hull pays on its own kind of work: 12 points getting in and out on its approach, and on a job that wants it 12 points and 150% of the pay. Only a team in nothing but the opposite kind pays for it: 10 points, and 50% of the pay on such a job.</li>
+          <li><strong>Plaudits</strong> &mdash; a ship earns honours from its own record (1.79.0), shown on its Hangar card with the day it earned each, and a bar for every ten missions it has flown, the fifth struck through as on a tally. <em>Hard to kill</em>: came home at under a quarter of its condition. <em>Through the fire</em>: brought its team home through five ways out that went wrong (a way out bought does not count). <em>Clean ten</em>: ten clean ways out in a row. <em>Ten quiet runs</em> (a smuggler hull) and <em>Ten fights won</em> (a battle hull): ten wins of its own kind. Plaudits change no odds, like an agent&rsquo;s ribbons.</li>
+          <li><strong>A specialist&rsquo;s nickname</strong> &mdash; the first plaudit of a specialist hull&rsquo;s own kind gives it a name in the bay: a smuggler might become &ldquo;the Ghost&rdquo; or &ldquo;Nightjar&rdquo;, a battle hull &ldquo;the Black Dagger&rdquo; or &ldquo;Iron Widow&rdquo;. It is drawn from the run&rsquo;s seed and the ship&rsquo;s name, never from the dice, and no two ships share one. A general hull never has a nickname.</li>
+          <li><strong>The ceiling a ship lifts</strong> &mdash; nothing else goes past 90%, but a ship lifts that ceiling on what it takes part in (1.78.0): getting in and getting out, for the ship the riskiest job rides in, and on ship work the job itself, for the best of the ships sent. A second-tier hull lifts it 2 points, a third-tier 4 and a top-tier 6, and each level of the fitting that applies one more (heat sinks and thrusters getting in and out; shields and weapons on ship assassination and ship massacre). All of it while the ship is sound, half while worn, none once damaged. On-foot work stays at 90%.</li>
+          <li><strong>Harder to destroy</strong> &mdash; the higher the tier, the less likely a ship is to be destroyed on a bad way out: 0.8 times an entry hull&rsquo;s chance at the second tier, 0.65 at the third and half at the top (1.78.0).</li>
+          <li><strong>Fittings</strong> &mdash; a ship can be tailored to its work at the bay, two levels in all: two of one line, or one of each (1.78.0). Each level costs 500 salvage for the first and 1,000 for the second, or a coin in place of either. A level can be taken out to make room for another; nothing comes back for it. <em>Heat sinks and thrusters</em>: 5 points a level getting in and getting out, on the ship the riskiest job rides in, and a point a level on the ceiling it lifts. <em>Shields and weapons</em>: on a bad way out the ship is three quarters as likely to be destroyed or damaged at level 1 and half at level 2, everyone aboard it as much less likely to come back hurt, and a death as much less likely, going by the least protected ship sent; the ship wears by the same share less on every mission; and on ship assassination and ship massacre, 5 points a level to the job and a point a level on its ceiling, going by the best-armed ship sent. Fittings go with the ship if it is destroyed.</li>
+          <li><strong>A ship&rsquo;s record</strong> &mdash; behind a click on its Hangar card (1.77.0): every mission it went on, who flew it and who went along, each time it came home hit, its repairs, and whose ship it became. The last forty lines are kept.</li>
+          <li><strong>More than one ship</strong> &mdash; on ship massacres and ship assassinations more guns help: each ship after the first adds 3 points to the job, if it is a battle or a general hull. A smuggler hull adds nothing. Every ship that goes takes the wear and the risk of the mission, less what its shields take off.</li>
+          <li><strong>Gear</strong> &mdash; every agent has a weapon and a suit, from grade 1. The weapon of whoever takes the riskiest job adds 1.5 points a grade to on-foot work. A suit cuts its wearer&rsquo;s chance of injury a tenth a grade. A failed mission damages a piece one time in four for each agent on it; a won mission with a bad way out, 8 times in a hundred. Damaged gear does nothing until it is repaired.</li>
+          <li><strong>The bay&rsquo;s levels</strong> &mdash; eight tracks on the Bay 42a tab, three levels each. <em>Training</em>: a session teaches more and reaches a higher rank. <em>Ships</em>: a Runner, a second Runner, then 4.5 points a tier. <em>Gear</em>: the top grade goes from 2 to 5. <em>Medical</em>: an injury ends after 6, 4 or 2 docks at the bay instead of waiting for the daily tick. <em>Intel and roster</em>: new mission opportunities more often, 4 then 5 at a time, a roster of 4, 5 then 6, and at the top two actions a dock. <em>Assessment</em>: potential checks, then cheaper ones with agents ranked against each other, then everyone assessed free. <em>Cover</em>: heat cools faster, missions add less of it, and exposure falls faster. <em>Maintenance</em> (needs a Runner): less wear, cheaper repairs, a top-tier title cleaned a day sooner.</li>
+          <li><strong>What training reaches</strong> &mdash; a training session teaches a skill up to 4/10 at the Training track&rsquo;s start, then 6/10, 8/10 and 10/10 as the track goes up. A skill past that still grows on missions, and is left out of the Train list without having stopped: only a skill at its ceiling says peak.</li>
+          <li><strong>The keeper&rsquo;s suggestions</strong> &mdash; when the bay starts to run into what a track can do, whoever is master says so (1.84.2): once, at the dock at the bay where it first holds, in the Journal and on &ldquo;What needs you&rdquo;, and after that beside the track on the Bay 42a tab for as long as it holds. Four tracks are ever suggested. <em>Training</em>, when an agent&rsquo;s own trade has gone as far as the bay&rsquo;s training teaches. <em>Gear</em>, when someone carries the top grade the track allows. <em>Intel and roster</em>, when every seat is taken. <em>Ships</em>, when no berth is free and the next level brings a Runner. It is said again only when the next level&rsquo;s limit starts to bite.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: what are heat and exposure, and what does a failed mission cost?',
+    answer: (
+      <>
+        <ul className="list-disc ml-5 space-y-1">
+          <li><strong>A failed mission costs</strong> &mdash; two degrees of heat on everyone who was on it, a way out that is 10 points harder, three times the wear on the ships and a 50% higher chance of damage, a one-in-four chance of damaged gear for each agent, a higher chance of injury and arrest if the way out goes wrong, and 4 points of exposure for the bay (8 when the work was high profile).</li>
+          <li><strong>Heat</strong> &mdash; how hot each agent is running, 0 to 10, shown on their card. Loud work and high-risk work are high profile: a degree for everyone who goes and one more for whoever takes the riskiest job. Being seen going in adds a degree, a failed mission two, a hull that draws attention one. Past 2 degrees it costs the team a point a degree on the way in and out. It cools a degree each time an agent is ready and sits a bay action out, and a degree when the day turns. Resting people is how it is managed.</li>
+          <li><strong>Arrests</strong> &mdash; when a way out goes wrong, each agent is picked up 2 times in a hundred, plus 3 for each degree of heat, and 50% more often after a failed mission. Someone held is off the roster until bailed or broken out: while they are held the board carries a breakout for them, except while a team is out on one (1.83.0). Their card shows them behind bars. Each daily tick they may talk (1 in 10, 2 in 10 if they were sour), which exposes the bay.</li>
+          <li><strong>Exposure</strong> &mdash; how close Bay 42a is to being found, 0 to 100, on the Bay 42a tab. Failed missions raise it most; high-profile missions, hulls that draw attention, arrests (5) and talk (15) add to it, and so do your aligned faction losing ground and Orion&rsquo;s hounds (1.80.0, below). It falls 1 each daily tick. Low under 25, rising under 50, high under 75, then critical, which the page says aloud. At 100 the bay is found: the roster scatters and the hangar is seized. Your coins and salvage stay, and the bay can be bought again.</li>
+          <li><strong>Going dark</strong> &mdash; ordered at the bay: its exposure drops by two fifths, and no work starts there for two daily ticks. Teams already out still come home.</li>
+          <li><strong>Regard</strong> &mdash; what each faction makes of Dark Lepus (1.80.0), from the work the organization does: up with the faction a job was for, down with the faction it was against, your own on-foot work and your agents&rsquo; alike. It is the organization&rsquo;s, never yours: your standing stays the game&rsquo;s own figure. It shows only in words: <em>unaware</em> (no dealings yet), <em>knows of it</em>, <em>tolerates</em>, <em>approves</em>, <em>wary</em> and <em>wants it stopped</em>. A job moves it 2 points; the words start at 2 (tolerates), 6 (approves), &minus;2 (wary) and &minus;6 (wants it stopped). It eases a point back toward nothing every three daily ticks. The Regard card on the Bay 42a tab lists your aligned faction first, then the bay&rsquo;s system, each on a graded meter (1.81.0): a coloured stretch for each word, a notch for each job&rsquo;s worth, a dot where the faction stands and a ring where it stood when the day turned, with an arrow when it has moved since. It shows no figures.</li>
+          <li><strong>Leaders</strong> &mdash; each faction&rsquo;s leader, as you name them (1.81.0). The game writes no names to its journal, so a name is taken on your word, typed as the game shows it on the services screen of a station the faction runs. An unnamed leader is only ever &ldquo;the leader of&rdquo; their faction: the add-on never invents one. In your own run, your aligned faction&rsquo;s leader is one of the people you name before buying Bay 42a, with the bay station&rsquo;s bartender, Pioneer Supplies trader and contact. Rivals&rsquo; leaders can be named on the Regard card, in a simulation too. A named leader appears beside their faction on the Regard card and the board, in the Journal when the faction&rsquo;s regard changes or it calls in Orion, and in a debrief&rsquo;s &ldquo;Done for&rdquo; line.</li>
+          <li><strong>Leaders&rsquo; pictures</strong> &mdash; click a face on the Regard card to give a leader a picture (1.81.0): open a screenshot, drag and zoom until the face sits in the circle, and save. The page crops it to a small square and sends only that. It is kept in the lepus-art folder beside the saves, named by the faction, so it carries over to a new run. Replace it or take it away at any time.</li>
+          <li><strong>Rivals</strong> &mdash; a rival of your aligned faction is another faction in a system where your aligned faction is present. An on-foot mission you complete for one pays 6 coins, against 4 for your aligned faction (1.80.0). The journal knows it from the mission&rsquo;s faction effects, which name the faction it raised and the system it raised it in.</li>
+          <li><strong>The board&rsquo;s people</strong> &mdash; each mission on the board names who it is for, from the factions of the bay&rsquo;s system as the journal last read them, and, for every kind but smuggling, who it is against (1.80.0). A job for a rival of your aligned faction pays 150% of the salvage, and its chance of a coin is 1.5 times the usual. A faction that is wary of the organization, or worse, gives it no work, your aligned faction included: the Board names who gives none (1.84.2), and a mission against your aligned faction says so on its tile. An on-foot mission you do for a faction moves it up, and regard eases a point back every three daily ticks. Work against one is 5 points harder (10 when it wants the organization stopped), and an agent is 1.5 times as likely to be picked up (twice as likely when it wants the organization stopped).</li>
+          <li><strong>Your aligned faction losing ground</strong> &mdash; each time the journal reads the bay&rsquo;s system (when you jump in or load there), your aligned faction&rsquo;s share of its influence is set against the last reading (1.80.0). Only the part of a fall below half the system counts: a faction that holds most of it does not mind. Each point counted adds 10 to the bay&rsquo;s exposure, scaled by the faction&rsquo;s regard for the organization: 50% when it approves, 75% when it tolerates it, 100% when it knows of it or is unaware, 150% when it is wary and 200% when it wants it stopped. A fall of a tenth of a point or less is the readings&rsquo; own drift, and the reading where a war starts is skipped, since the game sets both sides of a war equal.</li>
+          <li><strong>Orion called in</strong> &mdash; a faction other than yours that wants the organization stopped may call in Orion at a daily tick (1.80.0): a 2% chance while the bay&rsquo;s exposure is low, 5% rising, 10% high and 20% critical. Orion&rsquo;s hounds add 5 to the bay&rsquo;s exposure, and the Journal says who called. Each call also brings Orion&rsquo;s hunt closer (1.85.0).</li>
+          <li><strong>Dark Lepus&rsquo;s legend</strong> &mdash; the organization&rsquo;s name, from what your agents win (1.85.0). It only grows. A won mission adds its size: 1, 2 or 3 for low, medium or high risk, plus 1 for every three levels of the job. A cover-up adds nothing: its whole purpose is that nobody hears of it. The legend climbs through four tiers: <em>a rumour</em>, <em>a name the shadows use</em> from 60, <em>a name the rivals plan around</em> from 180, and <em>a name that needs no explaining</em> from 400. The Bay 42a tab shows it on a meter that runs to the top tier, with a notch where each tier starts and no figures. The Journal says when a tier is reached, and so does the debrief of the mission that reached it.</li>
+          <li><strong>Orion&rsquo;s hunt</strong> &mdash; Orion is hunting Dark Lepus, and the hunt is the run&rsquo;s hidden clock (1.85.0). Every bay action brings it closer (teams sent from a dock, the board passed on, a training session taken as the dock&rsquo;s action), least while the bay&rsquo;s exposure is low and more as it rises. A faction calling in Orion brings it closer too. Time away from the game costs nothing. Nothing shows where it stands: the keeper says how near it is in one of four words, <em>far off</em>, <em>on the trail</em>, <em>close</em> and <em>at the door</em>, on the Bay 42a tab and once in the Journal each time the word changes. While Orion is at the door it stays on &ldquo;What needs you&rdquo;. This page gives no figures for the hunt, on purpose.</li>
+          <li><strong>A false trail</strong> &mdash; once Orion is on the trail, the keeper can lay a false trail from Bay 42a for 1 coin, on the Bay 42a tab (1.85.0). It puts the hunt back, and each one buys less than the last: the keeper says what it bought in his own words. It is not a bay action. None can be laid while Orion is far off, or once the hounds have found the door.</li>
+          <li><strong>The reckoning</strong> &mdash; when the hunt has run its course, Orion&rsquo;s hounds have found the door, and the reckoning comes at your next dock at Bay 42a (1.85.0). The legend decides it, with what teams already home have won counted first. At the top tier Dark Lepus is <em>untouchable</em>: the hounds are called off, the hunt is over, no faction&rsquo;s call brings them back, and the bay carries on. Below it, Dark Lepus <em>goes to ground</em>: Bay 42a closes for the rest of the run. Nothing in it is taken away: the roster, the hangar and the wall stay to read, a team still out comes home and its debrief can be collected, and nothing new starts. Either way nobody in the light learns whose it was.</li>
+          <li><strong>The score</strong> &mdash; counted once, at the reckoning, and locked: nothing afterwards changes it (1.85.0). A point for each point of Dark Lepus&rsquo;s legend; 3 for each on-foot mission you did for your aligned faction (your own legend); for each agent still with the bay 5, plus 2 for each rank of their own skill and 3 for each ribbon; 25 for each master made; 5 for each level of the bay&rsquo;s tracks; 1 for each mission won; up to 100 for secrecy, the share of bay actions taken while exposure was low, an action at rising exposure counting half; 200 for the untouchable ending; and 150 off for each bay lost. The reckoning card at the top of the page shows what it counted. Secrecy is counted from 1.85.0 on.</li>
+          <li><strong>Past runs</strong> &mdash; each run&rsquo;s end and score is kept in <code>dark-lepus-scores.json</code> beside the saves, so a fresh run does not lose it (1.85.0). The reckoning card and the Bay 42a tab list them, best first. A simulation started over after its reckoning is copied aside first, as <code>dark-lepus-sim.ended-backup.json</code>. Your own run is put aside from the Journal tab, as before, and a copy is kept.</li>
+          <li><strong>A run from before 1.85.0</strong> &mdash; carried forward, its hunt starts from nothing: what it did before does not count toward it. Its legend is made up from its record: each won mission whose debrief is still kept adds its size, and each older win adds the kept wins&rsquo; average. A lost bay keeps both the legend and the hunt.</li>
+          <li><strong>Beginning your run</strong> &mdash; you pick your aligned faction from the factions the journal has shown your standing with, and a run begins only when you are Allied with it and it runs a port or outpost you have docked at (1.80.0). The start card lists those ports and outposts, from your newest journals and anything since, and the faction&rsquo;s rivals.</li>
+          <li><strong>When the rules stop holding</strong> &mdash; if you dock at Bay 42a and your aligned faction no longer runs the station, or you are no longer Allied with it, the bay goes dark: no new work starts there, and teams already out still come home (1.80.0). It opens again at the first dock where both hold. Nothing is lost.</li>
+          <li><strong>Cover-ups</strong> &mdash; while an agent runs at 5 degrees or more, or the bay&rsquo;s exposure is 50 or more, the board carries a cover-up, except while one is under way (1.83.0): Politics work, with an edge for an Advocate. Winning it takes 3 degrees off every agent and 15 off the bay&rsquo;s exposure.</li>
+          <li><strong>How the two meet</strong> &mdash; heat is on a person, exposure on the place. A hot agent is picked up more often, and each one picked up adds 5 to the bay, with 15 more if they talk. An agent at 5 degrees or more who sleeps in the den&rsquo;s own rooms adds 1 a night; a quiet address keeps their heat off the bay. A failed or loud mission does both at once. The other way, exposure never heats anyone: from 50 it sours them a little at each bay action, the nervous most. The cover-up is the one mission that settles both.</li>
+          <li><strong>What comes up at the bay</strong> &mdash; an inspector let lie adds 2, or 5 if the one sent to talk makes it worse, and takes 5 off if they talk the inspector round; a crate taken adds 3; talk about pad 42 left to lie sticks one time in three and adds 5, lying low takes 6 off and the keeper 10. Talk about the place moves the place&rsquo;s exposure, never an agent&rsquo;s heat.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: where do the agents sleep, and what is form?',
+    answer: (
+      <>
+        <ul className="list-disc ml-5 space-y-1">
+          <li><strong>Weariness</strong> &mdash; a mission tires whoever goes: 1, 2 or 3 for low, medium or high risk, and 1 more on the riskiest job. An agent is tired at 5 and worn out at 8, and nobody gets past 10. Sitting a bay action out rests nobody: only a night&rsquo;s sleep (the daily tick) takes it off, and a day with no mission in it counts as two nights. Someone out on a mission at the tick gets no night at home.</li>
+          <li><strong>Form</strong> &mdash; on a mission an agent works above or below their own rank, by how they are. Mood: pleased is half a rank up, sour a rank down. Rest: sharp (worked within the last day and not tired) is half a rank up; tired is a rank down; worn out, two. Company: some like to work alone and some with others, and sent the way they like is half a rank up, the other way half a rank down. The master: see below. A team is sent on the form it had when it left. The 07 has no form.</li>
+          <li><strong>The company they like</strong> &mdash; hidden, like the traits. An agent says which it is the first time they are sent each way, in the debrief, and it moves their mood.</li>
+          <li><strong>The den&rsquo;s rooms</strong> &mdash; everything is at the den&rsquo;s station. Everyone sleeps in the bay&rsquo;s bunks to begin with: a night there takes 4 off. Cabins take 6 and cost 1,500 salvage to fit out; private quarters take 8 and cost 3,000. Each is fitted out once, for everyone, on the Bay 42a tab, and a coin can be paid in place of the salvage.</li>
+          <li><strong>A residence</strong> &mdash; one agent&rsquo;s own, on the station, for a coin, from their card on the Agents tab. A night there takes all their weariness off. A quiet address also cools them two degrees a night, where the rest cool one, and keeps their heat off the bay. A fine address lifts their mood at once and every day after, withdraws notice, and adds a point to the bay&rsquo;s exposure each day.</li>
+          <li><strong>Heat comes home</strong> &mdash; an agent still running at 5 degrees or more after the night, asleep in the den&rsquo;s own rooms, adds a point to the bay&rsquo;s exposure.</li>
+          <li><strong>Standing</strong> &mdash; an ambitious agent expects lodging to match their record: a bunk for a newcomer, a cabin from 10 missions, private quarters or a residence from 50 missions or at Elite in their own skill. Lodged below that they sour a little every night, and say so once; above it, the reverse. An agent with no ambition does not care.</li>
+          <li><strong>The master&rsquo;s affinity</strong> &mdash; the game keeps who has worked with whom. Under the keeper everyone is neutral. When a veteran is made master, each agent&rsquo;s missions with them decide how they work under them: a win together counts one in favour and a failure together two against. Three or more in favour and they work half a rank above themselves; two or more against, half a rank below. Before you choose, the veteran&rsquo;s card names who would work better under them and who worse.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    category: 'Dark Lepus',
+    question: 'Dark Lepus: what do I learn about an agent, and what stays hidden?',
+    answer: (
+      <>
+        <ul className="list-disc ml-5 space-y-1">
+          <li><strong>Hidden</strong> &mdash; every candidate is rolled a quality, a ceiling in each skill, six traits (ambition, ship pride, grudge, nerve, close-knit, jealousy) and how long they mean to stay. None of it is ever shown in a real run. About three candidates in ten stop within two ranks of where they start, half go a fair way, and one in five can reach the top of the ladder. They look alike on the day. An experienced or senior candidate is never one who stops short like that, and a senior&rsquo;s own skill can always go to the top: that is the one thing about a candidate&rsquo;s future you are told.</li>
+          <li><strong>A skill that has stopped</strong> &mdash; the one thing you are told. When a skill reaches its ceiling the debrief says so, once: plainly for a side skill, in full for their own, and once more when all five are done. The skill then reads &ldquo;peak&rdquo; on their card. Someone who turns out not to be worth their place can be let go for a coin, which frees it.</li>
+          <li><strong>Training, in ranks</strong> &mdash; a rank is 100 points, so a session at the first level of the Training track is 40% of a rank. An agent&rsquo;s card says how many sessions it takes to their next rank, and the skill&rsquo;s ladder shows what one session adds, in a paler fill (1.76.0). While this dock&rsquo;s action is unused a session is free, and the Agents tab says so in a line at the top, as does What needs you; sending a team uses the same action.</li>
+          <li><strong>Coins</strong> &mdash; a coin amount on a button, a pill or the header shows as the figure and a drawn void coin; sentences keep the word.</li>
+          <li><strong>Faces</strong> &mdash; every agent has a drawn face (1.75.0), the same for as long as they are with you and the same as when they were a candidate: the look comes from their name. What they do shows as gear (a flight helmet for the pilots, a scope for a marksman, a hood for an infiltrator, and so on); chevrons show how far they are in their own skill, one from 4/10, two from 7/10 and three gold at the top; a candidate&rsquo;s rim is silver when they are experienced and gold when they are senior.</li>
+          <li><strong>Ranks</strong> &mdash; the game&rsquo;s own ladders, with Elite I and Elite II above Elite. Elite III is not earned: it is bought for a coin, for one skill that has reached Elite II, once for each agent. Each skill shows its place out of 10 (0 at the bottom, 10 at Elite II) and a ladder of ten segments, the next one part-filled by the progress toward it; Elite III lights a gold eleventh, as 11/10. The rank&rsquo;s own name comes after, and hovering the ladder lists every rank on it.</li>
+          <li><strong>The assessor</strong> &mdash; with the assessment track, a potential check reports each skill&rsquo;s ceiling as low, middling or high. Never a number.</li>
+          <li><strong>Injuries</strong> &mdash; an agent under the job is likelier to be hurt, 15% for each rank they are under it, and less likely when over it. An injury lasts until the daily tick; the doctor ends it for a coin, and a medical track shortens it.</li>
+          <li><strong>Mood</strong> &mdash; pleased, content or sour, on their card. The ambitious want work, the riskiest part of it most, and mind being left at the bay when a team goes without them; the ship-proud care what hull they are given and what state it is in; a failed mission, an injury or an arrest weighs most on the nervous. Good humour fades by itself; a grievance eases only once its cause stops, slowly for those who hold a grudge. A pleased agent works half a rank above themselves and a sour one a rank below (see form, in the lodging entry). Someone sour for long enough gives notice, which shows on their card, and goes their own way three bay actions later unless they come round.</li>
+          <li><strong>Tenure</strong> &mdash; some are here for good, some for a set number of missions (80 to 250), some until they have peaked and a while after. Over their last ten missions they say so. Then they stand down, and what happens next is yours to settle: keep them on as the 07 (in reserve, off the roster, a coin a mission, fading without work), make them the bay&rsquo;s master (anyone ranked under them in their best skill works a rank higher in it), or let them walk, with a place on the wall. The master&rsquo;s role can also be given before then, for coins: see the entry on a full roster.</li>
+          <li><strong>The crew&rsquo;s history</strong> &mdash; the Agents tab opens with the crew: how many teams have been sent, won and failed, who has been lost, and a row for every pair of agents that has worked together, with their missions together, how many were won and failed, and the last one. Someone who is gone stays in it. Each agent&rsquo;s card carries their own service record, newest first: when they joined, each mission with who they went with and how it ended, each ribbon, each time they were hurt or picked up, each rank gained and each skill that stopped. The last forty lines are kept.</li>
+          <li><strong>Ribbons</strong> &mdash; earned from an agent&rsquo;s own record: a first win, ten, fifty and a hundred missions, a win against the odds, the riskiest part of a high-risk win, ten clean ways out in a row, three injuries survived, coming home after being held, reaching Elite, reaching their peak, and a mission done from the reserve. The first ribbon that carries a name gives them the one nickname they keep.</li>
+        </ul>
+      </>
+    ),
+  },
+
   // --- Station Dossier / Visit Tracking ---
+  {
+    category: 'Station Dossier',
+    question: 'What is the arrival briefing on the Companion page?',
+    answer: (
+      <>
+        <p>
+          A card that appears on the Companion page once you target a station in the system you are
+          in (the app reads the game&rsquo;s status file every five seconds), and stays current
+          through the drop, the approach, the docking request, clearance or denial, the dock, and each
+          time you open the market. It stands until you undock or jump. After you undock, a nav lock
+          that still names the station you just left does not bring it back; a new target does, and so
+          does dropping in there again.
+          Everything on it is for the ship you are flying: its own hold, its free space and the pad it
+          needs. It states facts and leaves the call to you.
+        </p>
+        <ul className="list-disc ml-5 mt-2 space-y-1">
+          <li><strong>Who runs it</strong> &mdash; the owner, its influence and which way it last moved, your standing, its state, and a &#9733; when it is one of your starred factions. A surface port names its owner on approach and a conflict names who holds a staked station; otherwise the owner is the one at your last dock, with its age. When the owner is in a conflict: one line with the opponent, the status and the score.</li>
+          <li><strong>Buying here feeds &hellip;</strong> &mdash; a stacked meter of the tonnage you bought and the profit you sold in this system over the last 30 days, by the faction that ran the station at each dock, with this station&rsquo;s owner picked out. It is rebuilt at each start from every purchase and sale in your journals.</li>
+          <li><strong>Not scored yet</strong> &mdash; what you bought, sold and completed per faction in this system since the last tick, and the day before against what that faction&rsquo;s influence read before and after the tick that scored it.</li>
+          <li><strong>For the build</strong> &mdash; with a hauling session started: what this station stocks that the project still needs after the carrier and the hold, closest to done first, and the hold drawn as a bar with one fill of the free space.</li>
+          <li><strong>Carry out</strong> &mdash; up to three commodities stocked here that a buyer in this system or within 50 ly pays at least 5,000 cr/t more for, ranked by profit for the load.</li>
+          <li><strong>Wanted here</strong> &mdash; up to three things this station buys, each with the nearby source that fills the hold for most, at 1,000 cr/t or more.</li>
+          <li><strong>Aboard</strong> &mdash; what is in the hold that is not for the build, priced here and at the best nearby buyer.</li>
+          <li><strong>Flown</strong> &mdash; a line you have flown before carries the profit per tonne you made last time; other routes flown from this station in the last 60 days are listed under it.</li>
+        </ul>
+        <p className="mt-2">
+          <strong>How a load is counted:</strong> the smallest of your hold, the seller&rsquo;s stock
+          and the buyer&rsquo;s demand. A buyer or source good for less than a quarter of the hold is
+          not listed. <strong>Which stations count:</strong> the same system or within 50 ly, a price
+          no older than 30 days, and a pad your ship can use (pads on file, else stations of the same
+          type, else a hull of that size having docked there; an unknown pad rules a station out only
+          for a ship that needs a large one). Fleet carriers, construction docks and colonisation
+          ships never count; as buyers neither do on-foot settlements, goal markets or a demand of
+          999,999.
+        </p>
+        <p className="mt-2">
+          <strong>Whose prices:</strong> every price carries its age and its source, your own market
+          read or another pilot&rsquo;s upload. The exe keeps the latest price list other
+          pilots&rsquo; tools upload for stations within 100 ly of you, for a week
+          (<code>eddn-markets.json</code>), and quotes whichever is newer. Until you open the market
+          at the station itself, its own lines come from your last read or the last upload.
+        </p>
+        <p className="mt-2">
+          The pads are drawn only when they matter: no pad takes your ship, or exactly one does. A
+          station your ship cannot dock at shows the pads and who runs it, and no trade lines. Fleet
+          carriers and construction sites are not briefed. The in-game overlay is unchanged.
+        </p>
+      </>
+    ),
+  },
   {
     category: 'Station Dossier',
     question: 'What is the dock welcome overlay? When does it fire?',
@@ -1583,7 +2163,7 @@ const faqItems: FaqItem[] = [
     answer: (
       <>
         <p>
-          Your engineering material inventory, from the journal&rsquo;s Materials snapshot and the pickup events after it (run <strong>Sync All from Journal</strong> once to seed it). Four tabs: <strong>inventory</strong> by category with grade and cap, <strong>trade</strong> with material-trader yields including cross-line trades, <strong>engineering</strong> with blueprints and how many grades your stock covers, and <strong>colony bodies</strong>, which lists every body in your colony systems that carries a raw material, with its share of the surface mix from your own scans (Spansh&rsquo;s figure only where you have no scan). The surface-mining overlay uses the same grades and caps to say how much room you have for what a deposit or a brain-tree grove drops.
+          Your engineering material inventory, from the journal&rsquo;s Materials snapshot and the pickup events after it (run <strong>Sync All from Journal</strong> once to seed it). Four tabs: <strong>inventory</strong> by category with grade and cap, <strong>trade</strong> with material-trader yields including cross-line trades, <strong>engineering</strong> with blueprints and how many grades your stock covers, and <strong>colony bodies</strong>, which lists every body in your colony systems that carries a raw material, with its share of the surface mix from your own scans (Spansh&rsquo;s figure only where you have no scan), nearest to your current system first, with a switch for richest first. The surface-mining overlay uses the same grades and caps to say how much room you have for what a deposit or a brain-tree grove drops.
         </p>
       </>
     ),
@@ -1683,7 +2263,7 @@ const faqItems: FaqItem[] = [
     answer: (
       <>
         <p>
-          F10 is the only at-will journal event that carries your latitude and longitude, so a shot of the deposit panel is a position marker with the commodity, mineral amount and density in the picture. A surface shot is a <em>candidate</em> until you name what it is a deposit of &mdash; F10 is also the Sights key, so an untagged shot is just a postcard. Name it from the signal&rsquo;s chips or type it, and it becomes a deposit.
+          F10 is the only at-will journal event that carries your latitude and longitude, so a shot of the deposit panel is a position marker with the commodity, mineral amount and density in the picture. A surface shot is a <em>candidate</em> until you name what it is a deposit of &mdash; F10 is also the Sights key and how you show the co-pilot things, so an untagged shot is just a shot in the system&rsquo;s F10 roll. Name it from the signal&rsquo;s chips or type it, and it becomes a deposit.
         </p>
         <p className="mt-2">
           On promotion the gallery copy is re-encoded from a 31 MB BMP to a JPEG; the original in the game&rsquo;s screenshot folder is untouched. Deposit photos are utility images: they never appear in the system or installation galleries. Once a deposit is logged you can <strong>remove photo</strong> &mdash; the app&rsquo;s copy always, the original only if you tick it. The position, signal, commodity, amount and density stay.
@@ -2174,6 +2754,23 @@ const faqItems: FaqItem[] = [
       <p>
         The 42 galactic regions are the klightspeed community region map (MIT licence, vendored under <code>scripts/vendor/</code>, regenerated with <code>scripts/gen-galactic-regions.mjs</code>), validated against Spansh&rsquo;s region names for 690 of 690 systems. Landmarks &mdash; Colonia, the nebulae, Founders World &mdash; are placed only from coordinates in your own data, never by eye. No galaxy is drawn underneath: the spiral arms never matched the game&rsquo;s, and the region names are the ones that mean something.
       </p>
+    ),
+  },
+  {
+    category: 'Projects & Data',
+    question: 'Where do my F10 screenshots go?',
+    answer: (
+      <>
+        <p>
+          Into the F10 roll of the system you took them in, unless you press <strong>Record this spot</strong> within three minutes before or after: then the shot is a picture of that spot. Until 1.63.2 an unclaimed shot was filed into the pictures of the nearest body the journal named, so a cockpit shot taken near body 2 b became a picture of 2 b, and a shot taken docked sat under a body named after the station.
+        </p>
+        <p className="mt-2">
+          The roll is on the system page, under System Screenshots, as <em>F10 shots taken here</em>. Open a shot and <strong>Make it a picture of &hellip;</strong> moves it into the pictures of the body or station it was taken at, or the system&rsquo;s when the journal named neither. Shots that record a surface-mining deposit stay on the Surface Mining page. Unclaimed shots that were already among body pictures were moved to their rolls once, at the first start of 1.63.2, after a copy of <code>colony-gallery.json</code> went to <code>backups/</code>; nothing was deleted.
+        </p>
+        <p className="mt-2">
+          A shot is known by its file name and its time, never the name alone, because the game reuses file names. A shot taken while the exe was closed is filed at the next start only when the file in your Pictures folder was written at the shot&rsquo;s own time, and one you delete from the gallery is not filed again.
+        </p>
+      </>
     ),
   },
   {

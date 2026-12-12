@@ -1,0 +1,984 @@
+{
+ "version": 3,
+ "mode": "sim",
+ "rng": {
+  "seed": 14,
+  "state": 4098898216,
+  "rolls": 626
+ },
+ "clock": {
+  "playSeconds": 35100,
+  "day": 8
+ },
+ "leadFaction": "Fixture Faction",
+ "sim": {
+  "leadStation": "Fixture Port"
+ },
+ "coins": 24,
+ "ledger": [
+  {
+   "at": 480,
+   "day": 0,
+   "delta": -9,
+   "why": "Bay 42a at Fixture Port",
+   "balance": 1
+  },
+  {
+   "at": 5280,
+   "day": 1,
+   "delta": -1,
+   "why": "Recruited Lev Castellan",
+   "balance": 0
+  },
+  {
+   "at": 5760,
+   "day": 1,
+   "delta": 5,
+   "why": "On-foot mission for the lead faction",
+   "balance": 5
+  },
+  {
+   "at": 6240,
+   "day": 1,
+   "delta": -1,
+   "why": "Recruited Ines Novak",
+   "balance": 4
+  },
+  {
+   "at": 10080,
+   "day": 2,
+   "delta": -1,
+   "why": "Recruited Lev Marrin",
+   "balance": 3
+  },
+  {
+   "at": 11520,
+   "day": 2,
+   "delta": 5,
+   "why": "On-foot mission for the lead faction",
+   "balance": 8
+  },
+  {
+   "at": 12960,
+   "day": 3,
+   "delta": 1,
+   "why": "Ship massacre paid",
+   "balance": 9
+  },
+  {
+   "at": 13920,
+   "day": 3,
+   "delta": 1,
+   "why": "Bribery or blackmail paid",
+   "balance": 10
+  },
+  {
+   "at": 17280,
+   "day": 4,
+   "delta": 5,
+   "why": "On-foot mission for the lead faction",
+   "balance": 15
+  },
+  {
+   "at": 23040,
+   "day": 5,
+   "delta": 5,
+   "why": "On-foot mission for the lead faction",
+   "balance": 20
+  },
+  {
+   "at": 28800,
+   "day": 7,
+   "delta": 5,
+   "why": "On-foot mission for the lead faction",
+   "balance": 25
+  },
+  {
+   "at": 30720,
+   "day": 8,
+   "delta": -1,
+   "why": "Bought a Adder",
+   "balance": 24
+  }
+ ],
+ "minted": [
+  "f1",
+  "f2"
+ ],
+ "bay": {
+  "station": "Fixture Port",
+  "marketId": null,
+  "boughtAt": 480,
+  "boughtDay": 0,
+  "lastActionAt": 33600,
+  "actionOpen": false
+ },
+ "dock": {
+  "seq": 70,
+  "at": 33600,
+  "station": "Fixture Port",
+  "marketId": null,
+  "faction": "Fixture Faction",
+  "leadControlled": true,
+  "allied": true,
+  "isBay": true
+ },
+ "dockSeq": 70,
+ "recruit": {
+  "counted": 20,
+  "lastCountedAt": 10080
+ },
+ "candidate": null,
+ "board": null,
+ "agents": [
+  {
+   "id": "a1",
+   "name": "Lev Castellan",
+   "spec": "spy",
+   "skills": {
+    "combat": 99,
+    "stealth": 132,
+    "tech": 599,
+    "piloting": 299,
+    "politics": 199
+   },
+   "potential": {
+    "combat": 0,
+    "stealth": 2,
+    "tech": 5,
+    "piloting": 2,
+    "politics": 1
+   },
+   "status": "out",
+   "readyAt": 5880,
+   "joinedAt": 5280,
+   "joinedDay": 1,
+   "injuredDay": null,
+   "record": {
+    "missions": 18,
+    "successes": 13,
+    "riskiest": 14,
+    "injuries": 2
+   },
+   "flown": {
+    "s1": {
+     "name": "Pale Lantern",
+     "n": 13
+    },
+    "s2": {
+     "name": "False Dawn",
+     "n": 3
+    },
+    "s4": {
+     "name": "Hollow Reed",
+     "n": 2
+    }
+   }
+  },
+  {
+   "id": "a2",
+   "name": "Ines Novak",
+   "spec": "combat_pilot",
+   "skills": {
+    "combat": 140,
+    "stealth": 35,
+    "tech": 261,
+    "piloting": 777,
+    "politics": 199
+   },
+   "potential": {
+    "combat": 2,
+    "stealth": 1,
+    "tech": 2,
+    "piloting": 7,
+    "politics": 1
+   },
+   "status": "out",
+   "readyAt": 6840,
+   "joinedAt": 6240,
+   "joinedDay": 1,
+   "injuredDay": null,
+   "record": {
+    "missions": 19,
+    "successes": 16,
+    "riskiest": 14,
+    "injuries": 2
+   },
+   "flown": {
+    "s1": {
+     "name": "Pale Lantern",
+     "n": 3
+    },
+    "s3": {
+     "name": "Loose Change",
+     "n": 1
+    },
+    "s2": {
+     "name": "False Dawn",
+     "n": 15
+    }
+   }
+  },
+  {
+   "id": "a3",
+   "name": "Lev Marrin",
+   "spec": "persuader",
+   "skills": {
+    "combat": 95,
+    "stealth": 191,
+    "tech": 299,
+    "piloting": 357,
+    "politics": 399
+   },
+   "potential": {
+    "combat": 2,
+    "stealth": 3,
+    "tech": 2,
+    "piloting": 3,
+    "politics": 3
+   },
+   "status": "out",
+   "readyAt": 10680,
+   "joinedAt": 10080,
+   "joinedDay": 2,
+   "injuredDay": null,
+   "record": {
+    "missions": 10,
+    "successes": 7,
+    "riskiest": 6,
+    "injuries": 2
+   },
+   "flown": {
+    "s2": {
+     "name": "False Dawn",
+     "n": 1
+    },
+    "s3": {
+     "name": "Loose Change",
+     "n": 7
+    },
+    "s4": {
+     "name": "Hollow Reed",
+     "n": 2
+    }
+   }
+  }
+ ],
+ "ships": [
+  {
+   "id": "s2",
+   "name": "False Dawn",
+   "hull": "eagle",
+   "status": "out",
+   "readyAt": 6840,
+   "broughtBy": "Ines Novak",
+   "record": {
+    "missions": 19
+   },
+   "flownBy": {
+    "a1": {
+     "name": "Lev Castellan",
+     "n": 3
+    },
+    "a3": {
+     "name": "Lev Marrin",
+     "n": 1
+    },
+    "a2": {
+     "name": "Ines Novak",
+     "n": 15
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "name": "Loose Change",
+   "hull": "sidewinder",
+   "status": "ready",
+   "readyAt": 10680,
+   "broughtBy": "Lev Marrin",
+   "record": {
+    "missions": 8
+   },
+   "flownBy": {
+    "a2": {
+     "name": "Ines Novak",
+     "n": 1
+    },
+    "a3": {
+     "name": "Lev Marrin",
+     "n": 7
+    }
+   }
+  },
+  {
+   "id": "s4",
+   "name": "Hollow Reed",
+   "hull": "adder",
+   "status": "out",
+   "readyAt": null,
+   "broughtBy": null,
+   "record": {
+    "missions": 2
+   },
+   "flownBy": {
+    "a1": {
+     "name": "Lev Castellan",
+     "n": 2
+    },
+    "a3": {
+     "name": "Lev Marrin",
+     "n": 2
+    }
+   }
+  }
+ ],
+ "missions": [
+  {
+   "id": "m35",
+   "seq": 35,
+   "kind": "ship_massacre",
+   "risk": "low",
+   "level": 7,
+   "approach": "loud",
+   "seconds": 600,
+   "sentAt": 33120,
+   "sentDay": 8,
+   "assignments": [
+    {
+     "agentId": "a2",
+     "shipId": "s2"
+    }
+   ],
+   "riskiest": "a2",
+   "odds": 0.89,
+   "clean": 0.898,
+   "chance": {
+    "in": 0.9,
+    "job": 0.9,
+    "out": 0.9
+   },
+   "raw": {
+    "in": 1,
+    "job": 0.95,
+    "out": 1
+   },
+   "fit": "good",
+   "phase": "done",
+   "phaseEndsAt": 34050,
+   "track": {
+    "in": "seen",
+    "job": "won",
+    "out": "clean"
+   },
+   "mods": {
+    "job": -0.15,
+    "out": -0.1,
+    "harm": 1,
+    "pay": 1,
+    "learn": 1,
+    "noDeath": false
+   },
+   "pending": null,
+   "aborted": false,
+   "beats": [
+    "They were seen going in.",
+    "You had them press on.",
+    "The ship massacre is finished.",
+    "Out clean."
+   ],
+   "status": "back",
+   "result": {
+    "success": true,
+    "aborted": false,
+    "injured": [],
+    "shipsLost": [],
+    "dead": null,
+    "coins": 0,
+    "day": 8
+   },
+   "debrief": null
+  },
+  {
+   "id": "m36",
+   "seq": 36,
+   "kind": "espionage",
+   "risk": "low",
+   "level": 5,
+   "approach": "quiet",
+   "seconds": 600,
+   "sentAt": 33600,
+   "sentDay": 8,
+   "assignments": [
+    {
+     "agentId": "a1",
+     "shipId": "s4"
+    },
+    {
+     "agentId": "a3",
+     "shipId": "s4"
+    }
+   ],
+   "riskiest": "a1",
+   "odds": 0.826,
+   "clean": 0.807,
+   "chance": {
+    "in": 0.84,
+    "job": 0.85,
+    "out": 0.84
+   },
+   "raw": {
+    "in": 0.84,
+    "job": 0.85,
+    "out": 0.84
+   },
+   "fit": "neutral",
+   "phase": "job",
+   "phaseEndsAt": 34050,
+   "track": {
+    "in": "clean",
+    "job": null,
+    "out": null
+   },
+   "mods": {
+    "job": 0,
+    "out": 0,
+    "harm": 1,
+    "pay": 1,
+    "learn": 1,
+    "noDeath": false
+   },
+   "pending": {
+    "key": "wrong",
+    "title": "It is going wrong",
+    "text": "The espionage is going wrong.",
+    "chance": 0.75,
+    "choices": [
+     {
+      "id": "cut",
+      "label": "Cut losses",
+      "note": "The job is lost. The way out is 10 points harder."
+     },
+     {
+      "id": "push",
+      "label": "Push through",
+      "chance": 0.75,
+      "note": "One more try. If it fails, the job is lost, the way out is 20 points harder and a bad exit hurts more."
+     }
+    ],
+    "at": 34050
+   },
+   "aborted": false,
+   "beats": [
+    "In quietly, and unseen."
+   ],
+   "status": "out",
+   "result": null,
+   "debrief": null
+  },
+  {
+   "id": "m32",
+   "seq": 32,
+   "kind": "espionage",
+   "risk": "low",
+   "level": 5,
+   "approach": "quiet",
+   "seconds": 600,
+   "sentAt": 30720,
+   "sentDay": 8,
+   "assignments": [
+    {
+     "agentId": "a1",
+     "shipId": "s4"
+    },
+    {
+     "agentId": "a3",
+     "shipId": "s4"
+    }
+   ],
+   "riskiest": "a1",
+   "odds": 0.826,
+   "clean": 0.807,
+   "chance": {
+    "in": 0.84,
+    "job": 0.85,
+    "out": 0.84
+   },
+   "raw": {
+    "in": 0.84,
+    "job": 0.85,
+    "out": 0.84
+   },
+   "fit": "neutral",
+   "phase": "done",
+   "phaseEndsAt": 31650,
+   "track": {
+    "in": "clean",
+    "job": "won",
+    "out": "clean"
+   },
+   "mods": {
+    "job": 0,
+    "out": 0,
+    "harm": 1,
+    "pay": 1,
+    "learn": 1,
+    "noDeath": false
+   },
+   "pending": null,
+   "aborted": false,
+   "beats": [
+    "In quietly, and unseen.",
+    "The espionage is done. Lev Castellan took the hard part and it held.",
+    "Out clean."
+   ],
+   "status": "collected",
+   "result": {
+    "success": true,
+    "aborted": false,
+    "injured": [],
+    "shipsLost": [],
+    "dead": null,
+    "coins": 0,
+    "day": 8
+   },
+   "debrief": {
+    "lines": [
+     "In quietly, and unseen.",
+     "The espionage is done. Lev Castellan took the hard part and it held.",
+     "Out clean.",
+     "Lev Castellan is now Mostly Aimless in Stealth."
+    ],
+    "success": true,
+    "aborted": false,
+    "coins": 0,
+    "team": [
+     {
+      "agent": "Lev Castellan",
+      "ship": "Hollow Reed",
+      "riskiest": true
+     },
+     {
+      "agent": "Lev Marrin",
+      "ship": "Hollow Reed",
+      "riskiest": false
+     }
+    ],
+    "kindName": "Espionage",
+    "risk": "low",
+    "day": 8,
+    "collectedAt": 31680
+   }
+  },
+  {
+   "id": "m33",
+   "seq": 33,
+   "kind": "ship_massacre",
+   "risk": "low",
+   "level": 7,
+   "approach": "loud",
+   "seconds": 600,
+   "sentAt": 31680,
+   "sentDay": 8,
+   "assignments": [
+    {
+     "agentId": "a2",
+     "shipId": "s2"
+    }
+   ],
+   "riskiest": "a2",
+   "odds": 0.89,
+   "clean": 0.898,
+   "chance": {
+    "in": 0.9,
+    "job": 0.9,
+    "out": 0.9
+   },
+   "raw": {
+    "in": 1,
+    "job": 0.95,
+    "out": 1
+   },
+   "fit": "good",
+   "phase": "done",
+   "phaseEndsAt": 32310,
+   "track": {
+    "in": "clean",
+    "job": "lost",
+    "out": "clean"
+   },
+   "mods": {
+    "job": 0,
+    "out": -0.1,
+    "harm": 1,
+    "pay": 1,
+    "learn": 1,
+    "noDeath": false
+   },
+   "pending": null,
+   "aborted": false,
+   "beats": [
+    "In hard and fast, before anyone could set up.",
+    "No result on the ship massacre. The other side was ready for it.",
+    "Out clean."
+   ],
+   "status": "collected",
+   "result": {
+    "success": false,
+    "aborted": false,
+    "injured": [],
+    "shipsLost": [],
+    "dead": null,
+    "coins": 0,
+    "day": 8
+   },
+   "debrief": {
+    "lines": [
+     "In hard and fast, before anyone could set up.",
+     "No result on the ship massacre. The other side was ready for it.",
+     "Out clean."
+    ],
+    "success": false,
+    "aborted": false,
+    "coins": 0,
+    "team": [
+     {
+      "agent": "Ines Novak",
+      "ship": "False Dawn",
+      "riskiest": true
+     }
+    ],
+    "kindName": "Ship massacre",
+    "risk": "low",
+    "day": 8,
+    "collectedAt": 32640
+   }
+  },
+  {
+   "id": "m34",
+   "seq": 34,
+   "kind": "bribery",
+   "risk": "low",
+   "level": 5,
+   "approach": "quiet",
+   "seconds": 600,
+   "sentAt": 32160,
+   "sentDay": 8,
+   "assignments": [
+    {
+     "agentId": "a1",
+     "shipId": "s4"
+    },
+    {
+     "agentId": "a3",
+     "shipId": "s4"
+    }
+   ],
+   "riskiest": "a3",
+   "odds": 0.826,
+   "clean": 0.807,
+   "chance": {
+    "in": 0.84,
+    "job": 0.85,
+    "out": 0.84
+   },
+   "raw": {
+    "in": 0.84,
+    "job": 0.85,
+    "out": 0.84
+   },
+   "fit": "neutral",
+   "phase": "done",
+   "phaseEndsAt": 32760,
+   "track": {
+    "in": "clean",
+    "job": "won",
+    "out": "clean"
+   },
+   "mods": {
+    "job": 0,
+    "out": 0,
+    "harm": 1,
+    "pay": 1,
+    "learn": 1,
+    "noDeath": false
+   },
+   "pending": null,
+   "aborted": false,
+   "beats": [
+    "In quietly, and unseen.",
+    "Lev Marrin reports the bribery or blackmail went to plan.",
+    "Out clean."
+   ],
+   "status": "collected",
+   "result": {
+    "success": true,
+    "aborted": false,
+    "injured": [],
+    "shipsLost": [],
+    "dead": null,
+    "coins": 0,
+    "day": 8
+   },
+   "debrief": {
+    "lines": [
+     "In quietly, and unseen.",
+     "Lev Marrin reports the bribery or blackmail went to plan.",
+     "Out clean."
+    ],
+    "success": true,
+    "aborted": false,
+    "coins": 0,
+    "team": [
+     {
+      "agent": "Lev Castellan",
+      "ship": "Hollow Reed",
+      "riskiest": false
+     },
+     {
+      "agent": "Lev Marrin",
+      "ship": "Hollow Reed",
+      "riskiest": true
+     }
+    ],
+    "kindName": "Bribery or blackmail",
+    "risk": "low",
+    "day": 8,
+    "collectedAt": 33120
+   }
+  }
+ ],
+ "wall": [
+  {
+   "kind": "ship",
+   "name": "Pale Lantern",
+   "detail": "Sidewinder",
+   "day": 7,
+   "text": "Lost on a ship assassination. Aboard: Lev Castellan. 16 missions flown."
+  }
+ ],
+ "ids": {
+  "agent": 3,
+  "ship": 4,
+  "mission": 36
+ },
+ "used": {
+  "agentNames": [
+   "Lev Castellan",
+   "Ines Novak",
+   "Lev Marrin"
+  ],
+  "shipNames": [
+   "Pale Lantern",
+   "False Dawn",
+   "Loose Change",
+   "Hollow Reed"
+  ]
+ },
+ "stats": {
+  "docks": 70,
+  "bayDocks": 69,
+  "bayBoughtAtDock": 1,
+  "onFootMissions": 7,
+  "coinsFromOnFoot": 35,
+  "coinsFromAgents": 2,
+  "coinsSpent": 13,
+  "candidates": 3,
+  "candidatesPassed": 0,
+  "recruits": 3,
+  "missionsSent": 36,
+  "missionsPassed": 7,
+  "successes": 25,
+  "failures": 9,
+  "pulledOut": 0,
+  "questions": 34,
+  "injuries": 6,
+  "deaths": 0,
+  "shipsLost": 1,
+  "shipsBought": 1
+ },
+ "log": [
+  {
+   "n": 615,
+   "at": 33600,
+   "day": 8,
+   "what": "board: risk of the espionage",
+   "chance": 0.45,
+   "value": 0.163,
+   "result": "low"
+  },
+  {
+   "n": 616,
+   "at": 33600,
+   "day": 8,
+   "what": "board: level of the espionage against the roster",
+   "chance": 0.5,
+   "value": 0.354,
+   "result": "0"
+  },
+  {
+   "n": 617,
+   "at": 33600,
+   "day": 8,
+   "what": "board: risk of the on-foot massacre",
+   "chance": 0.45,
+   "value": 0.041,
+   "result": "low"
+  },
+  {
+   "n": 618,
+   "at": 33600,
+   "day": 8,
+   "what": "board: level of the on-foot massacre against the roster",
+   "chance": 0.25,
+   "value": 0.837,
+   "result": "+1"
+  },
+  {
+   "n": 619,
+   "at": 33600,
+   "day": 8,
+   "what": "board: risk of the heist",
+   "chance": 0.2,
+   "value": 0.855,
+   "result": "high"
+  },
+  {
+   "n": 620,
+   "at": 33600,
+   "day": 8,
+   "what": "board: level of the heist against the roster",
+   "chance": 0.5,
+   "value": 0.492,
+   "result": "0"
+  },
+  {
+   "n": 621,
+   "at": 35100,
+   "day": 8,
+   "what": "Espionage m36: gets in unseen",
+   "chance": 0.84,
+   "value": 0.449,
+   "result": "yes"
+  },
+  {
+   "n": 622,
+   "at": 35100,
+   "day": 8,
+   "what": "Espionage m36: an opening",
+   "chance": 0.25,
+   "value": 0.801,
+   "result": "no"
+  },
+  {
+   "n": 623,
+   "at": 35100,
+   "day": 8,
+   "what": "Ship massacre m35: the job",
+   "chance": 0.8,
+   "value": 0.264,
+   "result": "yes"
+  },
+  {
+   "n": 624,
+   "at": 35100,
+   "day": 8,
+   "what": "Ship massacre m35: gets out clean",
+   "chance": 0.9,
+   "value": 0.084,
+   "result": "yes"
+  },
+  {
+   "n": 625,
+   "at": 35100,
+   "day": 8,
+   "what": "Ship massacre m35: pays 1 coin",
+   "chance": 0.425,
+   "value": 0.572,
+   "result": "no"
+  },
+  {
+   "n": 626,
+   "at": 35100,
+   "day": 8,
+   "what": "Espionage m36: the job",
+   "chance": 0.85,
+   "value": 0.867,
+   "result": "no"
+  }
+ ],
+ "feed": [
+  {
+   "at": 31680,
+   "day": 8,
+   "kind": "mission",
+   "text": "The espionage team is back. The debrief is waiting at Bay 42a."
+  },
+  {
+   "at": 31680,
+   "day": 8,
+   "kind": "mission",
+   "text": "Ines Novak sent on a ship massacre: low risk, about 10 min of play time."
+  },
+  {
+   "at": 32160,
+   "day": 8,
+   "kind": "question",
+   "text": "Ines Novak needs your word: it is going wrong on the ship massacre."
+  },
+  {
+   "at": 32160,
+   "day": 8,
+   "kind": "mission",
+   "text": "Lev Castellan and Lev Marrin sent on a bribery or blackmail: low risk, about 10 min of play time."
+  },
+  {
+   "at": 32640,
+   "day": 8,
+   "kind": "mission",
+   "text": "The ship massacre team is back. The debrief is waiting at Bay 42a."
+  },
+  {
+   "at": 32640,
+   "day": 8,
+   "kind": "mission",
+   "text": "You passed on what the board had. That was this dock's action."
+  },
+  {
+   "at": 33120,
+   "day": 8,
+   "kind": "mission",
+   "text": "The bribery or blackmail team is back. The debrief is waiting at Bay 42a."
+  },
+  {
+   "at": 33120,
+   "day": 8,
+   "kind": "mission",
+   "text": "Ines Novak sent on a ship massacre: low risk, about 10 min of play time."
+  },
+  {
+   "at": 33600,
+   "day": 8,
+   "kind": "question",
+   "text": "Ines Novak needs your word: seen going in on the ship massacre."
+  },
+  {
+   "at": 33600,
+   "day": 8,
+   "kind": "mission",
+   "text": "Lev Castellan and Lev Marrin sent on a espionage: low risk, about 10 min of play time."
+  },
+  {
+   "at": 35100,
+   "day": 8,
+   "kind": "mission",
+   "text": "The ship massacre team is back. The debrief is waiting at Bay 42a."
+  },
+  {
+   "at": 35100,
+   "day": 8,
+   "kind": "question",
+   "text": "Lev Castellan and Lev Marrin need your word: it is going wrong on the espionage."
+  }
+ ]
+}

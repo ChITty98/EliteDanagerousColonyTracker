@@ -13,6 +13,11 @@
 //      line is never thrown away (the commander's rule, 1.62.3: "if I'm spending agent credits I want the
 //      line"); the rules live in the prompt, and the only post-processing fixes text (polishShotLine).
 // Never kept or spoken: the commander's name, their credits, or other players and squadrons on screen.
+//
+// A TERMINAL ON ITS OWN (1.92.0): with the co-pilot off, or its reading of screenshots off, a shot taken on foot at a
+// settlement is still read, for a terminal's lockers and key codes and nothing else (readTerminalShot). Its own
+// switch, a short prompt with no persona in it, a small schema, nothing described and nothing said. The API still
+// has to be the one picked in Settings, with a key file and room under the cap.
 
 import { apiComplete, apiReady, modelOf } from './copilotApi.js';
 import { COPILOT_RULES, buildPersonalityPreamble } from './copilotRules.js';
@@ -20,7 +25,8 @@ import { COPILOT_RULES, buildPersonalityPreamble } from './copilotRules.js';
 import { bodyDossier, dossierFlavour } from './copilotContext.js';
 import { friendlyShip } from '../journal/extractor.js';
 
-export const SHOT_KINDS = ['vista', 'station_screen', 'other_screen'];
+// 'terminal_screen' (1.91.0): a settlement terminal's Facilities screen, read for its lockers and their key codes.
+export const SHOT_KINDS = ['vista', 'station_screen', 'terminal_screen', 'other_screen'];
 // The Sights tag list (src/features/companion/SightingCard.tsx TAGS) — one shared list, never new tags.
 export const SHOT_TAGS = ['closebodies', 'rings', 'terrain', 'sky', 'life', 'braintrees', 'geology', 'home', 'landmark', 'cool'];
 const MOODS = ['calm', 'hyped', 'awe', 'proud', 'wave', 'brace', 'panic', 'relief', 'somber'];
@@ -30,7 +36,7 @@ const S = { type: ['string', 'null'] };
 export const SHOT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['kind', 'description', 'tags', 'line', 'mood', 'station'],
+  required: ['kind', 'description', 'tags', 'line', 'mood', 'station', 'terminal'],
   properties: {
     kind: { type: 'string', enum: SHOT_KINDS },
     description: { type: 'string', description: 'One or two plain factual sentences: what is visible.' },
@@ -52,19 +58,66 @@ export const SHOT_SCHEMA = {
         },
       ],
     },
+    // A terminal's fields are plain strings, empty where nothing is printed, not "string or null": the API allows 16
+    // fields of more than one type across a schema, the station above already uses ten, and each one costs dearly
+    // in the compiled grammar. Only `terminal` itself is one of the 16.
+    terminal: {
+      anyOf: [
+        { type: 'null' },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['settlement', 'building', 'room', 'lockers'],
+          properties: {
+            settlement: { type: 'string' }, building: { type: 'string' }, room: { type: 'string' },
+            lockers: {
+              type: 'array',
+              items: { type: 'object', additionalProperties: false, required: ['name', 'code'], properties: { name: { type: 'string' }, code: { type: 'string' } } },
+            },
+          },
+        },
+      ],
+    },
   },
 };
 
 const SHOT_RULES = [
   'SCREENSHOTS — the commander just pressed F10. You see the picture they took.',
-  '- "kind": "vista" for scenery (space or surface), "station_screen" for the station services screen that says CONNECTED TO <station>, "other_screen" for any other menu or HUD screen.',
+  '- "kind": "vista" for scenery (space or surface), "station_screen" for the station services screen that says CONNECTED TO <station>, "terminal_screen" for a settlement terminal\'s FACILITIES screen (it lists the rooms of a building and, for the room selected, its lockers with a KEYCODE under each), "other_screen" for any other menu or HUD screen.',
+  '- "terminal": only for a terminal_screen, read EXACTLY as printed: the settlement name (printed under FACILITIES, before the system name), the building (the heading beside the icon column, such as INDUSTRIAL PRODUCTION), the room that is selected (the heading over the list of lockers, such as PROCESSING), and every locker listed, each with the digits printed after KEYCODE: under it as "code", or an empty string where no key code is printed. Never guess a digit: a key code you cannot read in full is an empty string, and so is a name that is not printed. Null for any other kind.',
   '- "description": one or two plain factual sentences of what is visible — bodies, rings, stars, terrain, the ship or vehicle, light. Name places only from WHERE below or from text printed on screen. No guessed names, no numbers that are not printed on screen or given below.',
   '- "tags": for a vista only — tags that are clearly visible, from the allowed list. Empty for any screen.',
   '- "station": only for a station_screen, read EXACTLY as printed: the station name, the representative\'s title and name (the person in the portrait), their greeting word for word, the faction name, its state, its influence as a number, the operational status, and architectIsCommander = whether the System Architect shown is the same name as CONNECTED AS on the same screen. Never output either commander name. Null for any other kind.',
-  '- "line": one to three short sentences, in character, about what the commander just captured — numbers printed on the shot are fair game. On a station_screen you may greet or react to the representative by name, unless WHERE says you already know them. Never say the commander\'s name, their credits, or any other player or squadron shown on screen. Never call a ship "she" or "her". Use an empty line for an other_screen unless something on it is genuinely worth a remark.',
+  '- "line": one to three short sentences, in character, about what the commander just captured — numbers printed on the shot are fair game. On a station_screen you may greet or react to the representative by name, unless WHERE says you already know them. Never say the commander\'s name, their credits, or any other player or squadron shown on screen. Never call a ship "she" or "her". Use an empty line for an other_screen or a terminal_screen unless something on it is genuinely worth a remark; never read key codes aloud, the app shows them.',
   '- Nothing you return — description, line or station fields — may contain a commander\'s name (including anything after "CMDR"), a credit balance, or any other player or squadron shown on screen.',
   '- Never write a fleet carrier\'s callsign (like "ABC-1D2") anywhere — call a carrier by its name; the commander\'s own carrier is named under WHERE.',
   '- The line never mentions speed or angles (degrees) — the commander\'s rule.',
+  '- Return only the JSON object.',
+].join('\n');
+
+// The terminal read on its own (1.92.0). No field of more than one type: a name or a key code that is not printed is
+// an empty string, and a shot that is not a terminal says so in `isTerminal`.
+export const TERMINAL_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['isTerminal', 'settlement', 'building', 'room', 'lockers'],
+  properties: {
+    isTerminal: { type: 'boolean' },
+    settlement: { type: 'string' }, building: { type: 'string' }, room: { type: 'string' },
+    lockers: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: false, required: ['name', 'code'], properties: { name: { type: 'string' }, code: { type: 'string' } } },
+    },
+  },
+};
+
+const TERMINAL_RULES = [
+  'SCREENSHOT — taken in Elite Dangerous by a commander on foot at a settlement. Your one job: if the picture shows a settlement terminal\'s FACILITIES screen, read it.',
+  '- That screen lists the rooms of a building and, for the room selected, its lockers with a KEYCODE under each.',
+  '- "isTerminal": true only when the picture shows that screen. For anything else (scenery, the helmet display, any other menu) return false, empty strings and an empty list.',
+  '- For that screen, read EXACTLY as printed: "settlement" (printed under FACILITIES, before the system name), "building" (the heading beside the icon column, such as INDUSTRIAL PRODUCTION), "room" (the room that is selected: the heading over the list of lockers, such as PROCESSING), and every locker listed, each with the digits printed after KEYCODE: under it as "code", or an empty string where no key code is printed.',
+  '- Never guess a digit: a key code you cannot read in full is an empty string, and so is a name that is not printed.',
+  '- Nothing you return may contain a commander\'s name, a credit balance, or any other player or squadron shown on screen.',
   '- Return only the JSON object.',
 ].join('\n');
 
@@ -74,6 +127,36 @@ let shotSeq = 0;
 export function shotReadingOn(settings) {
   const s = settings || {};
   return !!s.copilotEnabled && s.copilotLiveEnabled !== false && s.copilotScreenshots !== false && apiReady(s);
+}
+
+/**
+ * Is terminal reading on (1.92.0)? Its own switch, on unless switched off, and no part of the co-pilot: the co-pilot
+ * can be off. The API still has to be the one picked in Settings, with a key file and room under the monthly cap.
+ */
+export function terminalReadingOn(settings) {
+  const s = settings || {};
+  return s.terminalShots !== false && apiReady(s);
+}
+
+/**
+ * Where the commander is on foot at a settlement, from the on-foot log's open visit (`now` of its snapshot): out of
+ * the ship on a body, or on a settlement's own pad, at a place that has a faction of its own. Null anywhere else: a
+ * port's concourse, a landing in the open, a site with nobody living at it.
+ */
+export function footSettlementOf(now) {
+  if (!now || now.kind !== 'landed' || !now.place || !(now.onPad || now.faction)) return null;
+  return { place: now.place, system: now.system || null, body: now.body || null };
+}
+
+/**
+ * Which read one F10 shot gets (1.92.0): 'full' when the co-pilot reads screenshots (that read takes a terminal in
+ * its stride); 'terminal' when it does not, terminal reading is on, and the commander is on foot at a settlement and
+ * not in the SRV; null for none. Never both: one shot is one call.
+ */
+export function shotReadFor(settings, { foot = null, inSrv = false } = {}) {
+  if (shotReadingOn(settings)) return 'full';
+  if (terminalReadingOn(settings) && foot && foot.place && !inSrv) return 'terminal';
+  return null;
 }
 
 /**
@@ -112,13 +195,15 @@ function callsignLike(a, b) {
 }
 
 /** What the co-pilot knows about the moment of the shot, from the journal (never from the picture). */
-export function buildShotContext(ev, state, { inSrv = false } = {}) {
+export function buildShotContext(ev, state, { inSrv = false, foot = null } = {}) {
   const s = state || {};
   const lines = [];
   const names = [];
   const numbers = [];
   const system = ev && (ev.System || ev.StarSystem);
   if (system) { lines.push(`System: ${system}`); names.push(system); }
+  // On foot at a place the journal names (1.91.0): a terminal there prints the same name.
+  if (foot && foot.place) { lines.push(`On foot at: ${foot.place}`); names.push(foot.place); }
   const body = ev && ev.Body;
   const dock = s.currentDock && s.currentDock.stationName ? s.currentDock : null;
   if (dock) {
@@ -223,14 +308,38 @@ export function acceptStation(read, dock, ev) {
 }
 
 /**
+ * A settlement terminal's Facilities screen as it was read (1.91.0): one room's lockers and the key code printed
+ * under each. Kept exactly as printed, and only what is sure: a key code is three to six digits or it is nothing, and
+ * a locker with no name is left out. The settlement is the one the journal has the commander at, when it has one;
+ * the name printed on the screen otherwise. Null when there is nothing to keep.
+ */
+export function acceptTerminal(read, { place = null } = {}) {
+  if (!read || !Array.isArray(read.lockers)) return null;
+  const clean = (x) => (x == null ? null : String(x).replace(/\s+/g, ' ').trim().slice(0, 60) || null);
+  const codeOf = (x) => { const c = String(x == null ? '' : x).replace(/\s+/g, ''); return /^\d{3,6}$/.test(c) ? c : null; };
+  const lockers = [];
+  for (const l of read.lockers.slice(0, 40)) {
+    const name = clean(l && l.name);
+    if (!name || lockers.some((x) => lc(x.name) === lc(name))) continue;
+    lockers.push({ name, code: codeOf(l.code) });
+  }
+  const settlement = clean(place) || clean(read.settlement);
+  if (!lockers.length || !settlement) return null;
+  return { settlement, building: clean(read.building), room: clean(read.room), lockers };
+}
+
+/**
  * Read one shot. `image` is { mediaType, data (base64) }, already scaled down by the server.
- * Returns { kind, description, tags, line|null, mood, station|null, stationIsNew } or null.
+ * Returns { kind, description, tags, line|null, mood, station|null, stationIsNew, terminal|null } or null.
  */
 export async function readScreenshot({ ev, image, state, settings, seq, inSrv = false, deps = {} }) {
   const s = settings || {};
   if (!shotReadingOn(s) || !image || !image.data) return null;
   const persona = s.copilotPersonality || 'wash';
-  const ctx = buildShotContext(ev, state, { inSrv });
+  // Where the commander is on foot, as the journal has it (1.91.0): { place, system, body }, or null.
+  let foot = null;
+  try { foot = typeof deps.footPlace === 'function' ? deps.footPlace() : null; } catch { foot = null; }
+  const ctx = buildShotContext(ev, state, { inSrv, foot });
   const dial = { humor: s.copilotTarsHumor ?? 60, honesty: s.copilotTarsHonesty ?? 80 };
   const system = [COPILOT_RULES, buildPersonalityPreamble(persona, dial), SHOT_RULES].join('\n\n');
   const user = [
@@ -270,6 +379,13 @@ export async function readScreenshot({ ev, image, state, settings, seq, inSrv = 
     }
   }
 
+  // A settlement terminal (1.91.0): its lockers and key codes are kept for the settlement, with when they were read.
+  let terminal = null;
+  if (out.kind === 'terminal_screen') {
+    const read = acceptTerminal(out.terminal, { place: foot && foot.place });
+    if (read) terminal = { ...read, system: (foot && foot.system) || (ev && (ev.System || ev.StarSystem)) || null, body: (foot && foot.body) || (ev && ev.Body) || null, seenAt: (ev && ev.timestamp) || new Date().toISOString() };
+  }
+
   // Spoken as written (1.62.3). A paid line is never thrown away — the rules live in the prompt, and the
   // only post-processing fixes text. What remains are not checks: the model gave no line, or the commander
   // is fighting / out of the game. Why a shot stayed quiet goes on the photo record. (`seq` is kept for the
@@ -294,8 +410,41 @@ export async function readScreenshot({ ev, image, state, settings, seq, inSrv = 
     if (deps.broadcastEvent) deps.broadcastEvent({ type: 'copilot_line', id, line, beat: 'screenshot', mood, timestamp: new Date().toISOString(), usage: { in: res.inTokens, out: res.outTokens, costUsd: res.costUsd, ms: res.durationMs } });
     if (typeof deps.noteLine === 'function') deps.noteLine(line);
   }
-  console.log(`[CopilotShots] ${out.kind}${station ? ` · ${station.title || ''} ${station.name}`.replace(/\s+/g, ' ') : ''}${line ? ` · "${line}"` : ''} · $${(res.costUsd || 0).toFixed(4)} · ${modelOf(s)}`);
-  return { kind: out.kind, description, tags, line: line || null, silent, fixes, persona, mood, station, stationIsNew, model: modelOf(s), costUsd: res.costUsd || 0 };
+  console.log(`[CopilotShots] ${out.kind}${station ? ` · ${station.title || ''} ${station.name}`.replace(/\s+/g, ' ') : ''}${terminal ? ` · ${terminal.settlement}, ${terminal.room || 'a room'}: ${terminal.lockers.length} locker(s), ${terminal.lockers.filter((l) => l.code).length} with a key code` : ''}${line ? ` · "${line}"` : ''} · $${(res.costUsd || 0).toFixed(4)} · ${modelOf(s)}`);
+  return { kind: out.kind, description, tags, line: line || null, silent, fixes, persona, mood, station, stationIsNew, terminal, model: modelOf(s), costUsd: res.costUsd || 0 };
+}
+
+/**
+ * Read one shot for a settlement terminal and nothing else (1.92.0). `foot` is where the commander is on foot at a
+ * settlement ({ place, system, body }, see footSettlementOf); with none, nothing is asked. Nothing is described, kept
+ * on the photo or said. Returns { isTerminal, terminal|null, model, costUsd }, or null when nothing was asked or the
+ * call failed. `terminal` has the shape readScreenshot gives: what acceptTerminal kept, with system, body and seenAt.
+ */
+export async function readTerminalShot({ ev, image, settings, foot = null }) {
+  const s = settings || {};
+  if (!terminalReadingOn(s) || !image || !image.data || !foot || !foot.place) return null;
+  const where = [`On foot at: ${foot.place}`];
+  const system = foot.system || (ev && (ev.System || ev.StarSystem)) || null;
+  if (system) where.push(`System: ${system}`);
+  const user = `WHERE (from the journal at the moment of the shot):\n${where.map((l) => `- ${l}`).join('\n')}`;
+  let res;
+  try {
+    // 3000 like the full read: the model always thinks, and thinking counts against max_tokens.
+    res = await apiComplete({ system: TERMINAL_RULES, userMessage: user, images: [image], settings: s, effort: 'low', schema: TERMINAL_SCHEMA, maxTokens: 3000, timeoutMs: 45_000, purpose: 'terminal' });
+  } catch (e) {
+    console.error('[CopilotShots] terminal read failed:', e && e.message);
+    return null;
+  }
+  const out = res && res.json;
+  if (!out || typeof out !== 'object') return null;
+  const isTerminal = out.isTerminal === true;
+  let terminal = null;
+  if (isTerminal) {
+    const read = acceptTerminal(out, { place: foot.place });
+    if (read) terminal = { ...read, system, body: foot.body || (ev && ev.Body) || null, seenAt: (ev && ev.timestamp) || new Date().toISOString() };
+  }
+  console.log(`[CopilotShots] terminal read · ${terminal ? `${terminal.settlement}, ${terminal.room || 'a room'}: ${terminal.lockers.length} locker(s), ${terminal.lockers.filter((l) => l.code).length} with a key code` : isTerminal ? 'a terminal, with no locker to keep' : 'not a terminal'} · $${(res.costUsd || 0).toFixed(4)} · ${modelOf(s)}`);
+  return { isTerminal, terminal, model: modelOf(s), costUsd: res.costUsd || 0 };
 }
 
 /** Test seam. */

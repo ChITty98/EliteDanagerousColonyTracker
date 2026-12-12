@@ -1,3 +1,5 @@
+import { compactNumber } from './compactNumber';
+
 interface SummaryStatsBannerProps {
   totalSystems: number;
   totalStations: number;
@@ -15,14 +17,16 @@ interface StatDef {
   label: string;
   tooltip?: string;
   format: (v: number) => string;
+  /** The full figure, shown on hover once the tile abbreviates it. */
+  exact?: (v: number) => string;
   hideIfZero?: boolean;
 }
 
 const stats: StatDef[] = [
   { key: 'systems', icon: '\u{1F30D}', label: 'Systems Colonized', format: (v: number) => v.toLocaleString() },
-  { key: 'population', icon: '\u{1F465}', label: 'Total Population', format: (v: number) => { if (v >= 1_000_000) return `${Math.round(v / 1_000_000)}M`; if (v >= 1_000) return `${Math.round(v / 1_000)}K`; return v.toLocaleString(); }, hideIfZero: true },
+  { key: 'population', icon: '\u{1F465}', label: 'Total Population', format: compactNumber, exact: (v: number) => v.toLocaleString(), hideIfZero: true },
   { key: 'stations', icon: '\u{1F6F0}', label: 'Stations Built', format: (v: number) => v.toLocaleString() },
-  { key: 'tonnage', icon: '\u{1F4E6}', label: 'Tonnage Hauled', format: (v: number) => { if (v >= 1_000_000) return `${Math.round(v / 1_000_000)}M t`; if (v >= 1_000) return `${Math.round(v / 1_000)}K t`; return `${v.toLocaleString()} t`; } },
+  { key: 'tonnage', icon: '\u{1F4E6}', label: 'Tonnage Hauled', format: (v: number) => `${compactNumber(v)} t`, exact: (v: number) => `${v.toLocaleString()} t` },
   { key: 'hours', icon: '\u23F1', label: 'Session Hours', tooltip: 'Time tracked in hauling sessions (not total game time)', format: (v: number) => Math.round(v).toLocaleString(), hideIfZero: true },
   { key: 'active', icon: '\u{1F6A7}', label: 'Active Builds', format: (v: number) => v.toLocaleString() },
   // Lifetime mission rewards. Belongs here rather than on Architect's Domain — it is an activity
@@ -30,7 +34,8 @@ const stats: StatDef[] = [
   {
     key: 'missions', icon: '\u{1F4B0}', label: 'Mission Earnings',
     tooltip: 'Lifetime rewards from completed missions, across all systems',
-    format: (v: number) => (v >= 1_000_000_000 ? `${(v / 1_000_000_000).toFixed(2)}B` : v >= 1_000_000 ? `${Math.round(v / 1_000_000)}M` : v >= 1_000 ? `${Math.round(v / 1_000)}K` : v.toLocaleString()),
+    format: compactNumber,
+    exact: (v: number) => `${v.toLocaleString()} cr`,
     hideIfZero: true,
   },
 ];
@@ -58,7 +63,7 @@ export function SummaryStatsBanner({ totalSystems, totalStations, totalPopulatio
             <div
               key={stat.key}
               className="flex flex-col items-center text-center p-3 rounded-lg bg-muted/20 hover:bg-muted/30 transition-colors"
-              title={stat.tooltip}
+              title={[stat.tooltip, stat.exact && val >= 1_000 ? stat.exact(val) : null].filter(Boolean).join(' · ') || undefined}
             >
               <span className="text-2xl mb-1">{stat.icon}</span>
               <span className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">

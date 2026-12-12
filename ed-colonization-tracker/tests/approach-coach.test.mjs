@@ -3,6 +3,10 @@
  * where glides end at that site; a crossing at 0:06 or under is a hot entry, said at the line and enough to switch the
  * speed words on; a descent from the line with the pad under 35° below the ship is dropping short. Scripted Status and
  * journal, temp dir throughout.
+ *
+ * 1.64.2 — the speed words read the countdown over two fixes and are said where they can be acted on: DECREASE SPEED from
+ * the line down to 150 km (it used to be said only below it), INCREASE SPEED after three steady readings of 0:08 or over and
+ * never after a hot entry (it used to follow a single reading).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
@@ -12,6 +16,7 @@ import {
   initApproach, noteApproachEvent, ingestApproachEvents, sampleOnce, idleTick, _setStatusReader, _setClock,
   getApproachRuns, getLiveApproach, summarizeTarget, usualGlideEnd, valueAtDistance, bodyEntryTarget, SECTOR_COLOURS,
   GLIDE_END_NOMINAL_M, GLIDE_BROKEN_OVER_M, HOT_CD, SHORT_DEG, SHORT_CLEAR_DEG, TARGET_CD, ENTRY_TARGET_STEP_M,
+  FLAT_LOW_M, SLOW_ON_CD, SLOW_OFF_CD, FAST_MIN_CD, FAST_FIXES,
 } from '../server/journal/approach.js';
 
 const R = 1_000_000;                         // body radius, m
@@ -133,7 +138,7 @@ describe('the entry by the countdown at the line', () => {
     expect(figs.every((e) => !/hot entry/.test(e.coach || ''))).toBe(true);
   });
 
-  it('hot before the line and at it: ENTRY HOT in the well, ENTRY HOT for three seconds past the line, and the speed words are live though the angle is on track', () => {
+  it('hot before the line and at it: ENTRY HOT in the well, then DECREASE SPEED from the line while there is height to act on it, though the angle is on track', () => {
     overlays.length = 0;
     // 1.06 Mm out with the countdown already at 0:04; the line (600 km up, where the reference crossed) is passed between the second and third fix
     const figs = fly({ mid: MID, name, open: 'position', lineT: 2, anchors: [{ t: 0, dist: 520000, alt: 800000 }, { t: 4, dist: 120000, alt: 200000 }, { t: 5, dist: 70000, alt: 120000 }, { t: 6, dist: 45000, alt: 60000 }], journal: [leave(6)], until: 6 });
@@ -143,34 +148,45 @@ describe('the entry by the countdown at the line', () => {
     expect(well[well.length - 1].word).toBe('ENTRY HOT');             // firm: the line is under five seconds off
     expect(well[well.length - 1].coach).toMatch(/needs \d+° to the glide point/); // the angle is still read, for the page
     const oc = figs.filter((e) => e.phase === 'Orbital cruise');
-    const atLine = oc.filter((e) => e.alt > 150000);
-    expect(atLine.length).toBeGreaterThanOrEqual(2);
-    expect(atLine.every((e) => e.word === 'ENTRY HOT' && e.brief === 'ENTRY HOT')).toBe(true);
-    expect(atLine.every((e) => /hot entry/.test(e.coach) && !/sharp entry|too sharp/.test(e.coach))).toBe(true); // on track by the angle
-    const low = oc.filter((e) => e.alt < 150000);
+    const high = oc.filter((e) => e.alt >= FLAT_LOW_M);
+    expect(high.length).toBeGreaterThanOrEqual(2);
+    // from the line down to 150 km the countdown reads 0:05 or under after a hot entry: the word that can still be acted on
+    expect(high.every((e) => e.word === 'DECREASE SPEED' && e.brief === 'DECREASE SPEED')).toBe(true);
+    expect(high.every((e) => /hot entry/.test(e.coach) && !/sharp entry|too sharp/.test(e.coach))).toBe(true); // on track by the angle
+    const low = oc.filter((e) => e.alt < FLAT_LOW_M);
     expect(low.length).toBeGreaterThan(0);
-    expect(low.every((e) => e.word === 'DECREASE SPEED')).toBe(true); // 0:05 or under below 150 km after a hot entry
-    expect(overlays.some((m) => /Orbital cruise · ENTRY HOT$/.test(m.text))).toBe(true);
+    expect(low.every((e) => e.word !== 'DECREASE SPEED')).toBe(true); // under 150 km it cannot be acted on, and it is not said
+    expect(overlays.some((m) => /Orbital cruise · DECREASE SPEED$/.test(m.text))).toBe(true);
     expect(oc.every((e) => !/°/.test(e.brief) && !/km\/s/.test(e.coach))).toBe(true); // no angles on the HUD, no speeds anywhere
     expect(getLiveApproach().live).toBeNull();
   });
 
-  it('the same line flown slower: 0:05 below 150 km after an entry that was neither hot nor sharp hears no speed word', () => {
+  it('the same line flown slower: 0:05 below 150 km after an entry that was neither hot nor sharp hears no speed word, and no ON TRACK either', () => {
     const figs = fly({ mid: MID, name, anchors: [{ t: 0, dist: 320000, alt: 500000 }, { t: 20, dist: 41000, alt: 24000 }], journal: [leave(19)], until: 19 });
     const oc = figs.filter((e) => e.phase === 'Orbital cruise');
     expect(oc.some((e) => e.alt < 150000 && e.countdownS != null && Math.round(e.countdownS) <= 5)).toBe(true);
     expect(oc.every((e) => !/ENTRY HOT|DECREASE SPEED|CURL ROUTE/.test(e.word || ''))).toBe(true);
     expect(oc.every((e) => !/hot entry/.test(e.coach || ''))).toBe(true);
+    // ON TRACK all the way down to the first fix that is under 150 km with the countdown at 0:05 or under; from there
+    // nothing is shown: no speed word can be acted on that low, and ON TRACK is not claimed
+    expect(oc.filter((e) => e.t <= 15).every((e) => e.word === 'ON TRACK')).toBe(true);
+    const lowFast = oc.filter((e) => e.t >= 16);
+    expect(lowFast.length).toBeGreaterThan(0);
+    expect(lowFast.every((e) => e.alt < FLAT_LOW_M && e.word == null && e.brief === '')).toBe(true);
   });
 
   it('a run opened on the line gets its only read from the crossing: hot from the first fix that has a countdown', () => {
     const figs = fly({ mid: 4400000003, name: 'No Reference Yet', anchors: [{ t: 0, dist: 400000, alt: 600000 }, { t: 6, dist: 41000, alt: 24000 }], journal: [leave(6)], until: 6 });
     const oc = figs.filter((e) => e.phase === 'Orbital cruise');
     expect(oc[0].countdownS).toBeNull();                                // the first fix has nothing to measure a closing rate from
-    expect(oc[1].word).toBe('ENTRY HOT');
-    expect(oc.filter((e) => e.t <= 3 && e.countdownS != null).every((e) => e.word === 'ENTRY HOT')).toBe(true);
-    expect(oc.filter((e) => e.t > 3).every((e) => e.word !== 'ENTRY HOT')).toBe(true); // three seconds, then the descent's own words
-    expect(oc.some((e) => e.alt < 150000 && e.word === 'DECREASE SPEED')).toBe(true);
+    expect(Math.round(oc[1].countdownS)).toBe(5);
+    expect(oc[1].word).toBe('DECREASE SPEED');                          // 0:05 at the crossing: hot, and the word to act on comes with it
+    expect(oc[1].coach).toMatch(/hot entry/);
+    expect(oc.filter((e) => e.alt >= FLAT_LOW_M && e.countdownS != null).every((e) => e.word === 'DECREASE SPEED')).toBe(true);
+    const low = oc.filter((e) => e.alt < FLAT_LOW_M);
+    expect(low.length).toBeGreaterThan(0);
+    expect(low.every((e) => e.word == null && e.brief === '')).toBe(true); // under 150 km, still reading 0:01: nothing is shown
+    expect(low.every((e) => /hot entry/.test(e.coach))).toBe(true);        // the page line still says why
     expect(oc.every((e) => !/CURL/.test(`${e.word} ${e.brief} ${e.coach}`))).toBe(true);
   });
 });
@@ -492,5 +508,54 @@ describe('a journal replay is not a recording', () => {
     expect(after.some((r) => r.id === 'ghost-no-samples')).toBe(false);
     expect(loaded.runs).toBeGreaterThan(0);
     expect(fs.readFileSync(file(), 'utf8')).toBe(text);         // the file keeps it
+  });
+});
+
+describe('the speed words read a steady countdown, where they can still be acted on', () => {
+  const MID = 4400000021; const name = 'Steady Works';
+  const reference = { anchors: [{ t: 0, dist: 600000, alt: 600000 }, { t: 30, dist: 41000, alt: 24000 }, { t: 43, dist: 8900, alt: 3000 }, { t: 55, dist: 6200, alt: 1400 }, { t: 110, dist: 0, alt: 0 }], glide: [30, 43], journal: [[30, { event: 'SupercruiseExit', BodyType: 'Planet' }], [55, { event: 'DockingRequested' }], [55, { event: 'DockingGranted', LandingPad: 2 }], [68, { event: 'Music', MusicTrack: 'DockingComputer' }], [110, { event: 'Docked' }]] };
+  // points along one line of sight: k scales a (500 m, 750 m) step, so the ranges, and with them the countdowns, follow k
+  const along = (ks) => ks.map((k, t) => ({ t, dist: 500 * k, alt: 750 * k }));
+  // the countdown over the last two fixes, as the coach reads it, from the ranges on the samples
+  const steadyOf = (figs, i) => (i >= 2 ? Math.round((2 * figs[i].rangeM) / (figs[i - 2].rangeM - figs[i].rangeM)) : figs[i].countdownS == null ? null : Math.round(figs[i].countdownS));
+  const wordAt = (figs, t) => figs.find((e) => e.t === t).word;
+
+  it('DECREASE SPEED comes on at 0:05 after a hot entry and holds until the countdown is back to 0:07, however the one-second figure jumps', () => {
+    fly({ mid: MID, name, ...reference });
+    expect(getApproachRuns(`port:${MID}`).runs[0].clean).toBe(true);
+    const oc = fly({ mid: MID, name, anchors: along([1000, 840, 700, 630, 525, 490, 420, 400]), journal: [leave(7)], until: 7 }).filter((e) => e.phase === 'Orbital cruise');
+    expect(oc.map((e) => e.t)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(oc.every((e) => e.alt > 200000)).toBe(true);                                        // height to act on it throughout
+    expect(oc.slice(1).map((e) => Math.round(e.countdownS))).toEqual([5, 5, 8, 5, 13, 6]);     // the figure on the HUD, second by second
+    expect(oc.slice(1).map((e, i) => steadyOf(oc, i + 1))).toEqual([5, 4, 6, 6, 7, 8]);        // the same descent over two fixes
+    expect(oc[1].coach).toMatch(/hot entry/);
+    expect([1, 2].map((t) => wordAt(oc, t))).toEqual(['DECREASE SPEED', 'DECREASE SPEED']);    // at SLOW_ON_CD or under
+    expect([3, 4].map((t) => wordAt(oc, t))).toEqual(['DECREASE SPEED', 'DECREASE SPEED']);    // held at 0:06, though the HUD figure read 0:08 for a second
+    expect([5, 6].map((t) => wordAt(oc, t))).toEqual(['ON TRACK', 'ON TRACK']);                // back to SLOW_OFF_CD: released
+    expect([SLOW_ON_CD, SLOW_OFF_CD]).toEqual([5, 7]);
+  });
+
+  it('INCREASE SPEED waits for three steady readings in a row, and starts over after a burst of speed', () => {
+    // half the fastest run's pace from the line; one second at four times that, six seconds in; then slow again
+    const oc = fly({ mid: MID, name, anchors: [{ t: 0, dist: 600000, alt: 600000 }, { t: 6, dist: 544000, alt: 542000 }, { t: 7, dist: 500000, alt: 497000 }, { t: 40, dist: 300000, alt: 290000 }], journal: [leave(30)], until: 30 }).filter((e) => e.phase === 'Orbital cruise');
+    expect(oc.every((e) => e.countdownS == null || e.countdownS >= FAST_MIN_CD)).toBe(true);
+    expect([1, 2, 3].map((t) => wordAt(oc, t))).toEqual(['ON TRACK', 'ON TRACK', 'ON TRACK']);                   // the crossing's own verdict has its three seconds
+    expect([4, 5, 6].map((t) => wordAt(oc, t))).toEqual(['INCREASE SPEED', 'INCREASE SPEED', 'INCREASE SPEED']); // three slow readings were already in
+    expect([7, 8].map((t) => wordAt(oc, t))).toEqual(['ON TRACK', 'ON TRACK']);                                  // the burst: under the fastest run's margin for two fixes
+    expect([9, 10].map((t) => wordAt(oc, t))).toEqual(['ON TRACK', 'ON TRACK']);                                 // slow again, but one and two readings are not enough
+    expect(oc.filter((e) => e.t >= 11).every((e) => e.word === 'INCREASE SPEED')).toBe(true);                    // the third brings it back
+    expect(oc.every((e) => e.word !== 'DECREASE SPEED')).toBe(true);
+    expect(FAST_FIXES).toBe(3);
+  });
+
+  it('INCREASE SPEED is never said after a hot entry, however slow the rest of the descent', () => {
+    const oc = fly({ mid: MID, name, anchors: [{ t: 0, dist: 600000, alt: 600000 }, { t: 1, dist: 510000, alt: 510000 }, { t: 41, dist: 300000, alt: 300000 }], journal: [leave(30)], until: 30 }).filter((e) => e.phase === 'Orbital cruise');
+    expect(Math.round(oc[1].countdownS)).toBeLessThanOrEqual(HOT_CD);                      // 0:05 on the first reading past the line
+    expect(oc[1].word).toBe('DECREASE SPEED');
+    expect([2, 3].map((t) => wordAt(oc, t))).toEqual(['ENTRY HOT', 'ENTRY HOT']);          // slowed at once: the crossing's verdict for what is left of its three seconds
+    const rest = oc.filter((e) => e.t >= 4);
+    expect(rest.every((e) => e.countdownS > e.refCountdownS + 30)).toBe(true);             // far slower than the fastest run here, all the way
+    expect(rest.every((e) => e.word === 'ON TRACK')).toBe(true);
+    expect(oc.every((e) => e.word !== 'INCREASE SPEED')).toBe(true);
   });
 });

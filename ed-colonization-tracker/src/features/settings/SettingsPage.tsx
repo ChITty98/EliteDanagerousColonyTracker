@@ -637,6 +637,32 @@ function OverlaySection({
     }
   }, []);
 
+  // On-foot health warnings (1.86.0): the medkit key is typed here, and a button shows the three warnings in the game.
+  const [medkitKey, setMedkitKey] = useState(settings.medkitKey ?? 'H');
+  useEffect(() => { setMedkitKey(settings.medkitKey ?? 'H'); }, [settings.medkitKey]);
+  const saveMedkitKey = useCallback(() => {
+    const key = medkitKey.trim().toUpperCase().slice(0, 12) || 'H';
+    setMedkitKey(key);
+    if (key !== (settings.medkitKey ?? 'H')) updateSettings({ medkitKey: key });
+  }, [medkitKey, settings.medkitKey, updateSettings]);
+  const [healthTesting, setHealthTesting] = useState(false);
+  const [healthResult, setHealthResult] = useState<string | null>(null);
+  const handleHealthTest = useCallback(async () => {
+    setHealthTesting(true);
+    setHealthResult(null);
+    try {
+      const res = await fetch('/overlay/foot-health-test', { method: 'POST' });
+      const data = await res.json();
+      setHealthResult(data.connected
+        ? `Showing the three warnings in the game, one after another, for ${data.seconds} seconds.`
+        : 'Server reached but overlay not connected \u2014 is EDMCModernOverlay running?');
+    } catch {
+      setHealthResult('Could not reach server \u2014 is the app running via the exe/bat launcher?');
+    } finally {
+      setHealthTesting(false);
+    }
+  }, []);
+
   const statusIcon =
     overlayStatus === 'connected' ? '\u2705' :
     overlayStatus === 'disconnected' ? '\u{1F534}' :
@@ -697,6 +723,53 @@ function OverlaySection({
             </span>
           </span>
         </label>
+
+        {/* On-foot health warnings (1.86.0): large, mid-screen, before health is critical. The medkit key is typed
+            here; the game's bindings are never read. */}
+        <div>
+          <label className="flex items-center gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.footHealthWarnings !== false}
+              onChange={(e) => updateSettings({ footHealthWarnings: e.target.checked })}
+              className="w-4 h-4 accent-primary"
+            />
+            <span className="text-sm text-foreground">
+              On-foot health warnings
+              <span className="block text-xs text-muted-foreground">
+                Large and mid-screen while you are on foot outside the social areas: amber at the first loss of health,
+                red at 60% or less, and a red block at 35% or less that stays until you heal. Each says to hit your
+                medkit key when you hold a medkit, or that you hold none.
+              </span>
+            </span>
+          </label>
+          <div className="ml-7 mt-2 flex flex-wrap items-center gap-2">
+            <label htmlFor="medkit-key" className="text-xs text-muted-foreground">Medkit key</label>
+            <input
+              id="medkit-key"
+              value={medkitKey}
+              maxLength={12}
+              onChange={(e) => setMedkitKey(e.target.value)}
+              onBlur={saveMedkitKey}
+              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+              className="w-24 bg-muted border border-border rounded px-2 py-1 text-sm text-foreground"
+            />
+            <button
+              onClick={handleHealthTest}
+              disabled={healthTesting || settings.overlayEnabled === false}
+              className="px-3 py-1 bg-secondary/20 text-secondary rounded text-xs hover:bg-secondary/30 transition-colors disabled:opacity-50"
+            >
+              {healthTesting ? 'Sending...' : 'Test health warnings'}
+            </button>
+          </div>
+          <p className="ml-7 mt-1 text-xs text-muted-foreground">
+            Type the key you use a medkit with: it is shown in the warning, and your bindings are never read. The three
+            levels are first settings, to be tuned from a real fight.
+          </p>
+          {healthResult && (
+            <p className={`ml-7 mt-1 text-xs ${healthResult.startsWith('Showing') ? 'text-green-400' : 'text-yellow-400'}`}>{healthResult}</p>
+          )}
+        </div>
 
         {/* Target pop-up toggle — global corner card on any tab */}
         <label className="flex items-center gap-3 cursor-pointer">
@@ -797,6 +870,7 @@ function OverlaySection({
           <p>{'\u2022'} Fleet carrier load list when docking at your FC</p>
           <p>{'\u2022'} Image reminders for installations missing screenshots</p>
           <p>{'\u2022'} Welcome-back message when entering home system</p>
+          <p>{'\u2022'} Health warnings on foot, before you are critical</p>
         </div>
 
         {/* Setup instructions */}

@@ -10,6 +10,9 @@
 //     and labelled as such;
 //   - a landable body with neither is listed as unscanned. A missing scan is never a zero.
 //
+// Each colony system also carries its galactic coordinates (1.63.1), so the page can measure from where the commander
+// is and list the nearest bodies first. The distance itself is the page's: the position moves, this payload does not.
+//
 // Pure: state and ledger records in, a plain object out. No file, network or clock access.
 
 import { isFleetCarrier, isColonisationShip } from './util.js';
@@ -146,11 +149,25 @@ export function colonyMaterialBodies(state, records, colonies) {
     unscannedBy.get(i.sys).push(i.name);
   }
   const known = new Set([...info.values()].map((i) => i.sys));
+
+  // Where each colony system is: the journal's own record of the system first, the scouting record second.
+  const xyz = (c) => (c && [c.x, c.y, c.z].every((v) => typeof v === 'number' && Number.isFinite(v)) ? { x: c.x, y: c.y, z: c.z } : null);
+  const visited = s.knownSystems || {};
+  const scoutedAt = new Map();
+  for (const e of Object.values(s.scoutedSystems || {})) {
+    if (e && e.name && !scoutedAt.has(low(e.name)) && xyz(e.coordinates)) scoutedAt.set(low(e.name), xyz(e.coordinates));
+  }
+  const coordsOf = (k) => {
+    const ks = visited[k] || Object.values(visited).find((x) => x && low(x.systemName) === k);
+    return xyz(ks && ks.coordinates) || scoutedAt.get(k) || null;
+  };
+
   const systems = [...names].map(([k, n]) => ({
     name: n,
     bodies: bodies.filter((b) => low(b.system) === k).length,
     spansh: bodies.filter((b) => low(b.system) === k && b.source === 'spansh').length,
     unscanned: (unscannedBy.get(k) || []).length,
+    coords: coordsOf(k),
   })).sort((a, b) => natural(a.name, b.name));
   return {
     systems,

@@ -1652,6 +1652,31 @@ function readTrackAll() {
 }
 
 /**
+ * The breadcrumbs walked or driven on one body between two moments, oldest first: what the on-foot log (onFoot.js)
+ * draws a visit's path from. Nothing is filtered by age or by site.
+ */
+export function trackBetween(body, fromIso, toIso) {
+  const from = Date.parse(fromIso); const to = Date.parse(toIso);
+  return (readTrackAll()[body] || []).filter((p) => { const t = Date.parse(p.at); return (p.foot || p.srv) && t >= from && t <= to; });
+}
+
+/**
+ * Where the commander is on a surface right now, from Status.json: latitude, longitude, heading, the body, and
+ * whether on foot or in the SRV. What the live walk map draws its "you are here" from (1.90.0). Null with no position.
+ */
+export function livePosition() {
+  const pos = readSurfacePosition();
+  if (!pos || pos.lat == null || pos.lon == null) return null;
+  return { lat: pos.lat, lon: pos.lon, heading: pos.heading, body: pos.body, onFoot: pos.onFoot, inSrv: pos.inSrv };
+}
+
+/** The radius of the body the commander is on right now, from Status.json. Null on another body, or when unknown. */
+export function liveBodyRadius(body) {
+  const pos = readSurfacePosition();
+  return pos && pos.radius && (!body || pos.body === body) ? pos.radius : null;
+}
+
+/**
  * Breadcrumbs for the given bodies — the map's line, the coverage corridor, the route planner's
  * terrain graph and the pace all read this. SRV and on-foot samples only: anything the file holds
  * from the ship (older builds sampled every low pass) is not a drive and stays out. Two windows:
@@ -2024,6 +2049,9 @@ export function getSurfaceSummary(priceFn, resolveBody, bestSellFn, liveFn) {
       // though the picture was adopted into the gallery and is the whole record of what the
       // HUD panel said.
       files: c.items.filter((x) => x.k === 'mark' && x.file).map((x) => x.file),
+      // The same shots with their own times (1.63.2). The game reuses file names, so the photo lookup
+      // pairs on name AND time: Screenshot_0033.bmp was a deposit on one body on 3 Sep and again on 6 Sep.
+      shots: c.items.filter((x) => x.k === 'mark' && x.file).map((x) => ({ file: x.file, at: x.at })),
       // First stamped site index among the cluster's records — live collections carry it.
       siteIndex: (c.items.find((x) => x.siteIndex != null) || {}).siteIndex ?? null,
       // The deposit's commodity is part of its identity (see clusterByProximity).
@@ -2336,6 +2364,7 @@ export function getSurfaceSummary(priceFn, resolveBody, bestSellFn, liveFn) {
       // its filename silently dropped the photo of the panel that named this deposit.
       at: m.at,
       files: m.file ? [m.file] : [],
+      shots: m.file ? [{ file: m.file, at: m.at }] : [],
     }));
 
   const bodiesOut = [...bodies.values()].map(decorate).map(withSites)

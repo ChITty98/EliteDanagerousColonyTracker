@@ -37,12 +37,13 @@
 import { randomUUID } from 'node:crypto';
 import { notePopulatedSystem } from '../radar/populatedStore.js';
 import { noteCommunityGoalEvent } from './communityGoals.js';
-import { shipRecordFromLoadout, storedShipsFromEvent, craftFromLaunch, recordCraft } from './ships.js';
+import { shipRecordFromLoadout, storedShipsFromEvent, craftFromLaunch, recordCraft, currentShipFromBatch } from './ships.js';
 import {
   extractKnowledgeBaseFromEvents,
   readMarketJson,
   readShipCargo,
   resourceToCommodity,
+  marketSnapshotFromRead,
   PLANETARY_STATION_TYPES,
   inferHasLargePads,
 } from './extractor.js';
@@ -50,6 +51,9 @@ import { noteMarketMeans } from './marketMeans.js';
 import { recordMarketRead } from './marketHistory.js';
 import { ensureCarrierLedger, noteCarrierEvent, reconcileCarrierMarket, carrierCargoRecord } from './carrierLedger.js';
 import { ingestApproachEvents } from './approach.js';
+import { ingestTradeBatch } from './tradeLedger.js';
+import { ingestArrivalEvents } from './arrival.js';
+import { ingestOnFootBatch } from './onFoot.js';
 import {
   isFleetCarrier,
   isFleetCarrierCallsign,
@@ -67,7 +71,7 @@ import {
   mergeKnownSystem,
   lastVisitLabel,
 } from './util.js';
-import { findCommodityByJournalName, findCommodityByDisplayName, canonicaliseCommodityKeys } from './commodities.js';
+import { findCommodityByJournalName, findCommodityByDisplayName, canonicaliseCommodityKeys, bareCommoditySymbol } from './commodities.js';
 import { applyMaterialDeltaEvent } from './materials.js';
 import { applyEngineerEvents } from './engineers.js';
 import {
@@ -246,6 +250,18 @@ export function processNewEvents(parsed, deps) {
     ingestApproachEvents(parsed, { system: pos.systemName || null, systemAddress: pos.systemAddress ?? null, navTarget: getNavTarget(), ship: existing.currentShip || null }, deps);
   } catch (e) { console.error('[Approach] event error:', e && e.message); }
 
+  // The trade ledger (1.64.0) takes every batch, a catch-up included: what was bought with the exe closed was
+  // still bought, and the faction that ran the station that day was still credited.
+  try { ingestTradeBatch(parsed); } catch (e) { console.error('[TradeLedger] event error:', e && e.message); }
+  // The arrival briefing follows live events only — a docking replayed at start-up is not an arrival.
+  if (!parsed.catchUp) try { ingestArrivalEvents(parsed); } catch (e) { console.error('[Arrival] event error:', e && e.message); }
+  // On-foot work (1.66.0) takes every batch too: a visit made with the exe closed still happened. It is the module
+  // that keeps a catch-up batch off the overlay and out of the backpack count.
+  try { ingestOnFootBatch(parsed); } catch (e) { console.error('[OnFoot] event error:', e && e.message); }
+  // The add-on game's real run (1.69.0) is handed every raw line too, a catch-up batch included: a dock made or a
+  // mission completed with the exe closed still happened. It keeps its own save and reads nothing of the state above.
+  try { if (deps.lepusFeed) deps.lepusFeed(parsed.allEvents || []); } catch (e) { console.error('[Lepus] journal error:', e && e.message); }
+
   // FSDTarget (galaxy-map target alert) — async Spansh name check if uncached.
   // Always fires regardless of overlay enable (this is a Companion-only event).
   if (parsed.fsdTargetEvents.length > 0) {
@@ -381,7 +397,9 @@ function processSurfaceEvents(parsed, existing, deps) {
   // F10 screenshots → gallery + sighting auto-attach. Implemented in server.mjs
   // (needs the gallery dir + meta helpers); optional dep so tests/dev don't break.
   for (const ev of parsed.screenshotEvents || []) {
-    try { deps.recordGameScreenshot && deps.recordGameScreenshot(ev); } catch (e) { console.error('[Surface] Screenshot error:', e && e.message); }
+    // `replay`: a catch-up batch is read long after it was written, and the game reuses screenshot file names —
+    // the filing step then checks that the file in Pictures dates from this event (1.63.2).
+    try { deps.recordGameScreenshot && deps.recordGameScreenshot(ev, { replay: !!parsed.catchUp }); } catch (e) { console.error('[Surface] Screenshot error:', e && e.message); }
   }
 }
 
@@ -504,29 +522,19 @@ export function processSettlementApproaches(parsed, existing, patch) {
   }
 }
 
-function processShipEvents(parsed, existing, patch) {
+export function processShipEvents(parsed, existing, patch) {
   const settings = existing.settings || {};
+  // Which ship is being flown (1.64.2): the Loadout that follows a swap stands, and a swap seen on its own takes the
+  // hold from that ship's own record in the stable. The swap used to be applied last whatever the order, which left
+  // the record without a hold until the next Loadout — see currentShipFromBatch.
+  const flown = currentShipFromBatch(parsed.loadoutEvents, parsed.shipyardSwapEvents, existing.shipInventory);
+  if (flown) patch.currentShip = flown;
   if (parsed.loadoutEvents.length > 0) {
     const latest = parsed.loadoutEvents[parsed.loadoutEvents.length - 1];
-    if (latest.ShipID != null) {
-      patch.currentShip = {
-        shipId: latest.ShipID,
-        type: latest.Ship || '',
-        name: latest.ShipName,
-        ident: latest.ShipIdent,
-        cargoCapacity: latest.CargoCapacity,
-      };
-    }
     if (latest.CargoCapacity && latest.CargoCapacity > 0 && !settings.cargoCapacityManual) {
       if (latest.CargoCapacity !== settings.cargoCapacity) {
         patch.settings = Object.assign({}, settings, { cargoCapacity: latest.CargoCapacity });
       }
-    }
-  }
-  if (parsed.shipyardSwapEvents.length > 0) {
-    const sw = parsed.shipyardSwapEvents[parsed.shipyardSwapEvents.length - 1];
-    if (sw.ShipID != null && sw.ShipType) {
-      patch.currentShip = { shipId: sw.ShipID, type: sw.ShipType };
     }
   }
 
@@ -818,22 +826,25 @@ export function processDepotEvents(parsed, existing, patch) {
 // ~10 carriers × ~30 items each) and rewrites broken IDs using the now-complete
 // dictionary. Idempotent: items already on canonical IDs pass through unchanged.
 
-function backfillCarrierCargoIds(carrierCargo) {
+// The game's raw token for a commodity, e.g. '$emergencypowercells_name;'. Never a stored id since 1.64.1.
+const RAW_COMMODITY_TOKEN = /^\$[a-z0-9_]+_name;$/i;
+
+export function backfillCarrierCargoIds(carrierCargo) {
   const upserts = {};
   let itemsFixed = 0;
-  for (const callsign of Object.keys(carrierCargo)) {
+  for (const callsign of Object.keys(carrierCargo || {})) {
     const entry = carrierCargo[callsign];
     if (!entry || !Array.isArray(entry.items)) continue;
     let changed = false;
     const items = entry.items.map((it) => {
-      const id = String(it.commodityId || '');
-      // Match raw journal format like '$emergencypowercells_name;'
-      if (!/^\$[a-z0-9]+_name;$/i.test(id)) return it;
+      const id = String((it && it.commodityId) || '');
+      if (!RAW_COMMODITY_TOKEN.test(id)) return it;
       const def = findCommodityByJournalName(id);
-      if (!def) return it; // still unknown — leave as-is
       changed = true;
       itemsFixed++;
-      return { ...it, commodityId: def.id, name: def.name };
+      // The dictionary's id and name when it carries the commodity; the bare symbol otherwise (1.64.1) — the id
+      // a project line for an unlisted commodity is stored under.
+      return def ? { ...it, commodityId: def.id, name: def.name } : { ...it, commodityId: bareCommoditySymbol(id) };
     });
     if (changed) {
       upserts[callsign] = { ...entry, items };
@@ -859,6 +870,48 @@ function backfillSessionSnapshotKeys(sessions) {
     upserts[s.id] = { ...s, startSnapshot: start, endSnapshot: end };
   }
   return { changed: Object.keys(upserts).length > 0, upserts };
+}
+
+// ===== Market-snapshot backfill — one id per commodity =====
+//
+// Until 1.64.1 a market read stored a commodity the dictionary lacks under the game's raw token
+// ("$beer_name;") while a construction depot stored the same commodity as "beer", so a project line never
+// met the markets that sell it: no source on the project page, nothing on the Sources page, never offered by
+// Buy Here. Every reader now stores the bare symbol; this moves the rows already on file — to the
+// dictionary's id when the dictionary carries the commodity, to the bare symbol otherwise. The row itself
+// (name, prices, stock, demand) is untouched. Idempotent: a snapshot with no raw token is not rewritten.
+
+export function backfillSnapshotCommodityIds(snapshots) {
+  const upserts = {};
+  let rows = 0;
+  for (const [key, s] of Object.entries(snapshots || {})) {
+    if (!s || !Array.isArray(s.commodities)) continue;
+    let changed = false;
+    const commodities = s.commodities.map((c) => {
+      const id = String((c && c.commodityId) || '');
+      if (!RAW_COMMODITY_TOKEN.test(id)) return c;
+      const def = findCommodityByJournalName(id) || findCommodityByDisplayName(c.name);
+      changed = true;
+      rows += 1;
+      return { ...c, commodityId: def ? def.id : bareCommoditySymbol(id) };
+    });
+    if (changed) upserts[key] = { ...s, commodities };
+  }
+  return { changed: rows > 0, upserts, rows };
+}
+
+/**
+ * The same move, once at start-up. The companion pass only runs when the game rewrites its cargo or market
+ * file, and the project page is often opened before either changes: without this the rows on file would keep
+ * their raw ids, and a build its missing sources, until then. Returns the number of rows moved.
+ */
+export function backfillSnapshotIdsAtStart(deps) {
+  const existing = (deps && deps.readState && deps.readState()) || {};
+  const fix = backfillSnapshotCommodityIds(existing.marketSnapshots || {});
+  if (!fix.changed) return 0;
+  deps.applyStatePatch({ marketSnapshots: { __upsert: fix.upserts } });
+  console.log(`[Snapshots] Backfill moved ${fix.rows} commodity row(s) in ${Object.keys(fix.upserts).length} snapshot(s) off the raw "$..._name;" id`);
+  return fix.rows;
 }
 
 // ===== Market-snapshot backfill — pad size and planetary from the stored station type =====
@@ -1821,11 +1874,15 @@ export function pollCompanionFiles(journalDir, deps) {
     console.log(`[Sessions] Backfill normalised snapshot keys for ${Object.keys(sessionFix.upserts).length} session(s)`);
   }
 
-  // Backfill: pad size and planetary flag on stored market snapshots, from their station type.
-  const padFix = backfillSnapshotPads(existing.marketSnapshots || {});
-  if (padFix.changed) {
-    patch.marketSnapshots = { __upsert: padFix.upserts };
-    console.log(`[Snapshots] Backfill pad size / planetary from station type for ${Object.keys(padFix.upserts).length} snapshot(s)`);
+  // Backfill: stored market snapshots. Commodity ids first (one id per commodity, 1.64.1), then pad size and the
+  // planetary flag from the station type, computed over the id-corrected copies so one upsert carries both.
+  const snapshotsNow = existing.marketSnapshots || {};
+  const idFix = backfillSnapshotCommodityIds(snapshotsNow);
+  const padFix = backfillSnapshotPads(idFix.changed ? { ...snapshotsNow, ...idFix.upserts } : snapshotsNow);
+  if (idFix.changed || padFix.changed) {
+    patch.marketSnapshots = { __upsert: { ...idFix.upserts, ...padFix.upserts } };
+    if (idFix.changed) console.log(`[Snapshots] Backfill moved ${idFix.rows} commodity row(s) in ${Object.keys(idFix.upserts).length} snapshot(s) off the raw "$..._name;" id`);
+    if (padFix.changed) console.log(`[Snapshots] Backfill pad size / planetary from station type for ${Object.keys(padFix.upserts).length} snapshot(s)`);
   }
 
   const shipCargo = readShipCargo(journalDir);
@@ -1874,7 +1931,7 @@ export function pollCompanionFiles(journalDir, deps) {
               || findCommodityByDisplayName(it.name)
               || findCommodityByJournalName(`$${String(it.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
             return {
-              commodityId: (def && def.id) || String(it.name || '').toLowerCase(),
+              commodityId: (def && def.id) || bareCommoditySymbol(it.name),
               name: it.nameLocalised || (def && def.name) || it.name,
               count: it.stock,
             };
@@ -1919,40 +1976,14 @@ export function pollCompanionFiles(journalDir, deps) {
       try { noteMarketMeans(market.items, market); } catch (e) { console.error('[Market] means:', e && e.message); }
       // Price history: movers and first-of-day rows only, so a station opened all evening costs one line.
       try { recordMarketRead(market); } catch (e) { console.error('[Market] history:', e && e.message); }
-      // Capture every item Market.json lists (sell-side + buy-side). Fall back to raw
-      // Spansh name when commodity isn't in the colonisation dictionary so data isn't lost.
-      // Always save the snapshot — even a zero-commodity one preserves station metadata.
-      const allCommodities = market.items
-        .filter((it) => (it.stock > 0 && it.buyPrice > 0) || (it.demand > 0 && it.sellPrice > 0))
-        .map((it) => {
-          const def = findCommodityByDisplayName(it.nameLocalised || it.name)
-            || findCommodityByDisplayName(it.name)
-            || findCommodityByJournalName(`$${String(it.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
-          const rawName = it.nameLocalised || it.name || 'unknown';
-          return {
-            commodityId: (def && def.id) || String(it.name || rawName).toLowerCase().replace(/\s+/g, ''),
-            name: (def && def.name) || rawName,
-            buyPrice: it.buyPrice,
-            stock: it.stock,
-            sellPrice: it.sellPrice,
-            meanPrice: it.meanPrice,
-            demand: it.demand,
-            category: it.category || '',
-          };
-        });
-      const snapshot = {
-        marketId: market.marketId,
-        stationName: market.stationName,
-        systemName: market.systemName,
-        stationType: market.stationType || '',
-        // From the station type Market.json names, as Sync All's reader already does: written false for
-        // every live snapshot before 1.60.18, so a Dodec wore the medium-pad badge on the needs table.
-        isPlanetary: PLANETARY_STATION_TYPES.has(market.stationType || ''),
-        hasLargePads: inferHasLargePads(market.stationType || ''),
-        commodities: allCommodities,
-        updatedAt: market.timestamp || new Date().toISOString(),
-      };
-      patch.marketSnapshots = { __upsert: { [String(market.marketId)]: snapshot } };
+      // Every item Market.json lists, sell side and buy side, and the flags its station type implies: the one
+      // builder every path that saves a market read uses (marketSnapshotFromRead, 1.64.2). Always saved — even a
+      // read with no rows preserves the station's metadata.
+      const snapshot = marketSnapshotFromRead(market);
+      const allCommodities = snapshot.commodities;
+      // Beside any snapshot a backfill rewrote on this same tick, never instead of it. This line used to replace
+      // the whole upsert, so a backfill only landed on a tick whose Market.json was a carrier's (1.64.1).
+      patch.marketSnapshots = { __upsert: { ...((patch.marketSnapshots && patch.marketSnapshots.__upsert) || {}), [String(market.marketId)]: snapshot } };
       extra.push({
         type: 'market_snapshot_updated',
         marketId: market.marketId,

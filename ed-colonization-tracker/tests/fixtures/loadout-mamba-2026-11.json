@@ -1,0 +1,274 @@
+{
+ "note": "The Mamba as the journal recorded it on 2026-11-17, trimmed: placeholder name, no ident, no credit figures, no engineer names. The shipyard and outfitting screens the same evening read 497 / 609 m/s, 22.32 ly unladen, 20.01 ly laden, 423 shields, 250.0 t hull.",
+ "loadout": {
+  "timestamp": "2026-11-17T06:40:43Z",
+  "Ship": "mamba",
+  "ShipID": 51,
+  "ShipName": "Fixture Ship 08",
+  "UnladenMass": 384.400024,
+  "CargoCapacity": 40,
+  "MaxJumpRange": 22.323433,
+  "FuelCapacity": {
+   "Main": 8,
+   "Reserve": 0.5
+  },
+  "Modules": [
+   {
+    "Slot": "SmallHardpoint1",
+    "Item": "hpt_pulselaser_fixed_small",
+    "On": true
+   },
+   {
+    "Slot": "SmallHardpoint2",
+    "Item": "hpt_pulselaser_fixed_small",
+    "On": true
+   },
+   {
+    "Slot": "TinyHardpoint1",
+    "Item": "hpt_heatsinklauncher_turret_tiny",
+    "On": true
+   },
+   {
+    "Slot": "TinyHardpoint2",
+    "Item": "hpt_shieldbooster_size0_class5",
+    "On": true
+   },
+   {
+    "Slot": "TinyHardpoint3",
+    "Item": "hpt_plasmapointdefence_turret_tiny",
+    "On": true
+   },
+   {
+    "Slot": "TinyHardpoint4",
+    "Item": "hpt_plasmapointdefence_turret_tiny",
+    "On": true
+   },
+   {
+    "Slot": "TinyHardpoint5",
+    "Item": "hpt_cloudscanner_size0_class4",
+    "On": true
+   },
+   {
+    "Slot": "TinyHardpoint6",
+    "Item": "hpt_chafflauncher_tiny",
+    "On": true
+   },
+   {
+    "Slot": "PaintJob",
+    "Item": "paintjob_mamba_blackfriday_01",
+    "On": true
+   },
+   {
+    "Slot": "Armour",
+    "Item": "mamba_armour_grade1",
+    "On": true
+   },
+   {
+    "Slot": "PowerPlant",
+    "Item": "int_powerplant_size6_class5",
+    "On": true
+   },
+   {
+    "Slot": "MainEngines",
+    "Item": "int_engine_size5_class5",
+    "On": true,
+    "Engineering": {
+     "BlueprintName": "Engine_Dirty",
+     "Level": 5,
+     "ExperimentalEffect_Localised": null,
+     "Modifiers": [
+      {
+       "Label": "Integrity",
+       "Value": 90.100006,
+       "OriginalValue": 106
+      },
+      {
+       "Label": "PowerDraw",
+       "Value": 6.8544,
+       "OriginalValue": 6.12
+      },
+      {
+       "Label": "EngineOptimalMass",
+       "Value": 735,
+       "OriginalValue": 840
+      },
+      {
+       "Label": "EngineOptPerformance",
+       "Value": 140,
+       "OriginalValue": 100
+      },
+      {
+       "Label": "EngineHeatRate",
+       "Value": 2.08,
+       "OriginalValue": 1.3
+      }
+     ]
+    }
+   },
+   {
+    "Slot": "FrameShiftDrive",
+    "Item": "int_hyperdrive_overcharge_size4_class5",
+    "On": true,
+    "Engineering": {
+     "BlueprintName": "FSD_LongRange",
+     "Level": 3,
+     "ExperimentalEffect_Localised": null,
+     "Modifiers": [
+      {
+       "Label": "Mass",
+       "Value": 12,
+       "OriginalValue": 10
+      },
+      {
+       "Label": "Integrity",
+       "Value": 91,
+       "OriginalValue": 100
+      },
+      {
+       "Label": "PowerDraw",
+       "Value": 0.4905,
+       "OriginalValue": 0.45
+      },
+      {
+       "Label": "FSDOptimalMass",
+       "Value": 789.75,
+       "OriginalValue": 585
+      }
+     ]
+    }
+   },
+   {
+    "Slot": "LifeSupport",
+    "Item": "int_lifesupport_size4_class2",
+    "On": true
+   },
+   {
+    "Slot": "PowerDistributor",
+    "Item": "int_powerdistributor_size6_class1",
+    "On": true,
+    "Engineering": {
+     "BlueprintName": "PowerDistributor_PriorityEngines",
+     "Level": 2,
+     "ExperimentalEffect_Localised": null,
+     "Modifiers": [
+      {
+       "Label": "WeaponsCapacity",
+       "Value": 31.959999,
+       "OriginalValue": 34
+      },
+      {
+       "Label": "WeaponsRecharge",
+       "Value": 3.332,
+       "OriginalValue": 3.4
+      },
+      {
+       "Label": "EnginesCapacity",
+       "Value": 29.9,
+       "OriginalValue": 23
+      },
+      {
+       "Label": "EnginesRecharge",
+       "Value": 2.706,
+       "OriginalValue": 2.2
+      },
+      {
+       "Label": "SystemsCapacity",
+       "Value": 21.620001,
+       "OriginalValue": 23
+      },
+      {
+       "Label": "SystemsRecharge",
+       "Value": 2.068,
+       "OriginalValue": 2.2
+      }
+     ]
+    }
+   },
+   {
+    "Slot": "Radar",
+    "Item": "int_sensors_size4_class5",
+    "On": true
+   },
+   {
+    "Slot": "FuelTank",
+    "Item": "int_fueltank_size3_class3",
+    "On": true
+   },
+   {
+    "Slot": "Slot01_Size5",
+    "Item": "int_cargorack_size5_class1",
+    "On": true
+   },
+   {
+    "Slot": "Slot02_Size4",
+    "Item": "int_shieldgenerator_size4_class5",
+    "On": true
+   },
+   {
+    "Slot": "Slot03_Size3",
+    "Item": "int_cargorack_size3_class1",
+    "On": true
+   },
+   {
+    "Slot": "Slot04_Size2",
+    "Item": "int_buggybay_size2_class2",
+    "On": true
+   },
+   {
+    "Slot": "Slot06_Size1",
+    "Item": "int_supercruiseassist",
+    "On": true
+   },
+   {
+    "Slot": "ShipKitSpoiler",
+    "Item": "mamba_shipkit1_spoiler1",
+    "On": true
+   },
+   {
+    "Slot": "ShipKitWings",
+    "Item": "mamba_shipkit1_wings3",
+    "On": true
+   },
+   {
+    "Slot": "ShipKitTail",
+    "Item": "mamba_shipkit1_tail3",
+    "On": true
+   },
+   {
+    "Slot": "ShipKitBumper",
+    "Item": "mamba_shipkit1_bumper4",
+    "On": true
+   },
+   {
+    "Slot": "WeaponColour",
+    "Item": "weaponcustomisation_blue",
+    "On": true
+   },
+   {
+    "Slot": "EngineColour",
+    "Item": "enginecustomisation_blue",
+    "On": true
+   },
+   {
+    "Slot": "PlanetaryApproachSuite",
+    "Item": "int_planetapproachsuite_advanced",
+    "On": true
+   },
+   {
+    "Slot": "VesselVoice",
+    "Item": "voicepack_verity",
+    "On": true
+   },
+   {
+    "Slot": "ShipCockpit",
+    "Item": "mamba_cockpit",
+    "On": true
+   },
+   {
+    "Slot": "CargoHatch",
+    "Item": "modularcargobaydoorfdl",
+    "On": true
+   }
+  ]
+ }
+}

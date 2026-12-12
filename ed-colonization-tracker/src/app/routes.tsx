@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { Layout } from './Layout';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { ProjectListPage } from '@/features/projects/ProjectListPage';
@@ -29,12 +29,14 @@ import { RewardsPage } from '@/features/rewards/RewardsPage';
 import { CopilotPage } from '@/features/copilot/CopilotPage';
 import { MiningPage } from '@/features/mining/MiningPage';
 import { SurfaceMiningPage } from '@/features/surface-mining/SurfaceMiningPage';
+import { OnFootPage } from '@/features/onfoot/OnFootPage';
 import { ApproachPage } from '@/features/approach/ApproachPage';
 import { SellPage } from '@/features/sell/SellPage';
 import { CommanderLogPage } from '@/features/log/CommanderLogPage';
 import { RadarPage } from '@/features/radar/RadarPage';
 import { ScoutMapPage } from '@/features/scouting/ScoutMapPage';
 import { ChainWatchPage } from '@/features/chains/ChainWatchPage';
+import { LepusRoute } from './LepusMount';
 
 export const router = createBrowserRouter([
   {
@@ -66,6 +68,7 @@ export const router = createBrowserRouter([
       { path: 'rewards', element: <RewardsPage /> },
       { path: 'mining', element: <MiningPage /> },
       { path: 'surface-mining', element: <SurfaceMiningPage /> },
+      { path: 'on-foot', element: <OnFootPage /> },
       { path: 'approach', element: <ApproachPage /> },
       { path: 'sell', element: <SellPage /> },
       { path: 'log', element: <CommanderLogPage /> },
@@ -73,6 +76,9 @@ export const router = createBrowserRouter([
       { path: 'scout-map', element: <ScoutMapPage /> },
       { path: 'chains', element: <ChainWatchPage /> },
       { path: 'journal-stats', element: <JournalStatsPage /> },
+      { path: 'dark-lepus', element: <LepusRoute /> },
+      // The page's first address (1.65.0 to 1.66.2) still opens it.
+      { path: 'bay-42a', element: <Navigate to="/dark-lepus" replace /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'wiki', element: <WikiPage /> },
       { path: 'faq', element: <FaqPage /> },

@@ -324,18 +324,19 @@ describe('approach recorder', () => {
     expect(ab.rangeM).toBeGreaterThan(100000);
   });
 
-  it('a hot, red-zone entry: ENTRY HOT at the line, then DECREASE SPEED below 150 km; nothing advises a curl any more', () => {
+  it('a hot, red-zone entry: DECREASE SPEED from the line while there is height to act on it, not under 150 km; nothing advises a curl any more', () => {
     events.length = 0;
     // a sharp, fast entry: 150 km out at 400 km up, closed to the glide point in three seconds — the pitch needed is about 70°, the countdown 0:02 — abandoned before the glide
     drive(profile({ anchors: [{ t: 0, dist: 150000, alt: 400000 }, { t: 3, dist: 41000, alt: 24000 }, { t: 6, dist: 8900, alt: 2100 }, { t: 20, dist: 0, alt: 0 }] }), [[3, { event: 'LeaveBody', Body: 'Col 173 Sector AX-J d9-52 1 c', BodyID: 16 }]]);
     const oc = events.filter((e) => e.type === 'approach_sample' && e.phase === 'Orbital cruise' && e.countdownS != null);
     expect(oc.length).toBe(2);
     expect(oc[0].countdownS).toBeLessThan(5.5);
-    expect(oc[0].word).toBe('ENTRY HOT');                     // at the line the countdown reads 0:02; the angle, about 70°, is on the page line
-    expect(oc[0].coach).toMatch(/too sharp|sharp entry/);
+    expect(oc[0].alt).toBeGreaterThan(150000);
+    expect(oc[0].word).toBe('DECREASE SPEED');                // 275 km up with the countdown at 0:02 after a hot entry (1.64.2: said where it can be acted on)
+    expect(oc[0].brief).toBe('DECREASE SPEED');
+    expect(oc[0].coach).toMatch(/too sharp|sharp entry/);     // the angle, about 70°, is on the page line
     expect(oc[1].alt).toBeLessThan(150000);
-    expect(oc[1].word).toBe('DECREASE SPEED');                // below 150 km at 0:05 or under after a hot, sharp entry
-    expect(oc[1].brief).toBe('DECREASE SPEED');
+    expect(oc[1].word).toBe('ENTRY HOT');                     // under 150 km the speed word is gone; inside three seconds of the line the crossing's verdict shows
     expect(events.filter((e) => e.type === 'approach_sample').every((e) => !/CURL/.test(`${e.word} ${e.brief} ${e.coach}`))).toBe(true);
     expect(oc.every((e) => !/km\/s/.test(e.coach) && !/steepen|level off|maintain/.test(e.coach) && !/°/.test(e.brief))).toBe(true);
     expect(getLiveApproach().live).toBeNull();

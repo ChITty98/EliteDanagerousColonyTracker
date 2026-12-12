@@ -50,7 +50,7 @@ export function useApiStatus(refreshKey?: unknown): ApiStatus | null {
 const usd = (n: number) => (n >= 1 ? `$${n.toFixed(2)}` : n >= 0.01 ? `$${n.toFixed(3)}` : `$${n.toFixed(4)}`);
 const num = (n: number) => Math.round(n || 0).toLocaleString();
 const MODEL_NAME: Record<string, string> = { 'claude-opus-5-5': 'Opus 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', 'claude-haiku-5-5': 'Haiku 5.5' };
-const PURPOSE_NAME: Record<string, string> = { line: 'Lines', opinion: 'Station opinions', screenshot: 'Screenshots' };
+const PURPOSE_NAME: Record<string, string> = { line: 'Lines', opinion: 'Station opinions', screenshot: 'Screenshots', terminal: 'Terminal reads' };
 const monthName = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
   return Number.isFinite(y) && Number.isFinite(m) ? new Date(Date.UTC(y, m - 1, 1)).toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }) : ym;

@@ -361,3 +361,38 @@ export function extractShipInventory(journalDir, io = {}) {
   }
   return { inventory, storedShips, craft };
 }
+
+/**
+ * Which ship is being flown after a batch of journal events: the current-ship record to write, or null when the
+ * batch says nothing about it (1.64.2).
+ *
+ * The journal writes ShipyardSwap and then, a second or two later, the new ship's Loadout; both usually land in one
+ * batch. The swap used to be applied after the Loadout whatever their order, which left the record with the ship's
+ * id and hull only — no hold — until the next Loadout (a relog, an outfitting change). Everything that reads the
+ * flown ship's capacity then fell back to the Settings figure: right in the Panther by coincidence, wrong in the
+ * Type-8.
+ *
+ * The Loadout is the fuller word and stands, unless the swap is the newer word on WHICH ship: a swap to another ship
+ * than the last Loadout's, and not earlier than it. A swap that decides takes the name, ident and hold from that
+ * ship's own record in the stable (its last Loadout) when the stable has it, so the record is whole even before the
+ * new Loadout arrives.
+ *
+ * @param {Array} loadoutEvents       the batch's Loadout events, oldest first
+ * @param {Array} shipyardSwapEvents  the batch's ShipyardSwap events, oldest first
+ * @param {object} [stable]           state.shipInventory: shipId → the ship's record from its last Loadout
+ */
+export function currentShipFromBatch(loadoutEvents, shipyardSwapEvents, stable = null) {
+  const last = (a) => (Array.isArray(a) && a.length ? a[a.length - 1] : null);
+  const lo = last(loadoutEvents), sw = last(shipyardSwapEvents);
+  const loadoutOk = !!lo && lo.ShipID != null;
+  const swapOk = !!sw && sw.ShipID != null && !!sw.ShipType;
+  const swapDecides = swapOk && (!loadoutOk || (sw.ShipID !== lo.ShipID && String(sw.timestamp || '') >= String(lo.timestamp || '')));
+  if (swapDecides) {
+    const rec = stable && typeof stable === 'object' ? stable[String(sw.ShipID)] : null;
+    const sameHull = !!rec && String(rec.type || '').toLowerCase() === String(sw.ShipType).toLowerCase();
+    if (!sameHull) return { shipId: sw.ShipID, type: sw.ShipType };
+    return { shipId: sw.ShipID, type: sw.ShipType, name: rec.name ?? undefined, ident: rec.ident ?? undefined, cargoCapacity: rec.cargoCapacity ?? undefined };
+  }
+  if (loadoutOk) return { shipId: lo.ShipID, type: lo.Ship || '', name: lo.ShipName, ident: lo.ShipIdent, cargoCapacity: lo.CargoCapacity };
+  return null;
+}

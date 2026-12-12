@@ -27,11 +27,20 @@ import { initCopilotMemory, recordAnswer, recordQuiz, getQuizHistory } from './s
 import { initCopilotApi, apiStatus } from './server/ai/copilotApi.js';
 import { spanshNearestTraders, knownNearestTraders } from './server/journal/materialTraders.js';
 import { colonyMaterialBodies } from './server/journal/colonyMaterials.js';
+import { createLepusApi } from './server/lepus/api.js';
 import { initCopilotOpinions, backfillDockDenials, onOpinionRated } from './server/ai/copilotOpinions.js';
-import { startTickPoll, getTickInfo, getGalaxyTick } from './server/journal/tick.js';
+import { startTickPoll, getTickInfo, getGalaxyTick, initTickLog, getTickHistory } from './server/journal/tick.js';
 import { runOnDemand, runNews, copilotCanSpeak, noteExternalLine } from './server/ai/copilot.js';
-import { readScreenshot, shotReadingOn, noteShotTaken, isDepositShot } from './server/ai/copilotShots.js';
+import { readScreenshot, readTerminalShot, shotReadFor, footSettlementOf, noteShotTaken, isDepositShot } from './server/ai/copilotShots.js';
 import { mergeGalleryMeta, removeGalleryEntry } from './server/journal/galleryMerge.js';
+import {
+  shotBaseName, f10RollKey, parseGalleryKey, isGameShot, entryShotTime, findShot, fileIsThisShot,
+  removedShotRecord, wasRemoved, pictureKeyForShot, fileShotsForRoll,
+} from './server/journal/shotFiling.js';
+import { buildArrivalBriefing } from './server/journal/arrivalBriefing.js';
+import { initArrival, currentBriefing, flushArrival } from './server/journal/arrival.js';
+import { rebuildTradeLedger, feedFor, pendingFor, provenRoutes, dockedPadNeeds } from './server/journal/tradeLedger.js';
+import { initLiveMarkets, getLiveMarkets, getLiveDocks, flushLiveMarkets } from './server/radar/liveMarkets.js';
 import { startNewsRefresh } from './server/ai/copilotNews.js';
 import { buildTriviaRound } from './server/ai/copilotTrivia.js';
 import { registerLine, lookupLine, synthesize, voiceAvailable, PROFILES, DEFAULT_PERSONA } from './server/ai/copilotVoice.js';
@@ -49,6 +58,7 @@ import {
   readShipCargo,
   readNavRouteJson,
   readMarketSnapshot,
+  marketSnapshotFromRead,
 } from './server/journal/extractor.js';
 import { friendlyShip, padSizeFor } from './server/journal/extractor.js';
 import { initMarketMeans, bestSellFromSnapshots } from './server/journal/marketMeans.js';
@@ -62,6 +72,7 @@ import {
   findCommodityByJournalName,
   findCommodityByDisplayName,
   commoditySymbol,
+  bareCommoditySymbol,
 } from './server/journal/commodities.js';
 import { isEphemeralStation, healDepotProject } from './server/journal/util.js';
 import { extractMaterialInventory, applyMaterialDeltaEvent } from './server/journal/materials.js';
@@ -93,6 +104,11 @@ import {
   addPin, removePin, depotShotFiles as surfaceDepotShotFiles, isInSrvNow,
 } from './server/journal/surfaceMining.js';
 import { initApproach, getApproachTargets, getApproachRuns, getLiveApproach } from './server/journal/approach.js';
+// On-foot work (1.66.0): the pickup list and the log of every time on the ground. The walked track is the surface tracker's.
+import { initOnFoot, rebuildOnFoot, onFootSnapshot, onFootVisit, onFootLive, touchOnFoot, setOnFootTarget, backpackCount } from './server/journal/onFoot.js';
+import { initFootHealth, setFootHealthSettings, runFootHealthTest, stopFootHealth } from './server/journal/footHealth.js';
+import { trackBetween, liveBodyRadius, livePosition } from './server/journal/surfaceMining.js';
+import { initTerminals, noteTerminal, terminalsAt, overlayMessagesFor } from './server/journal/terminals.js';
 // The nav lock names a body by BodyID only; this turns "Body": 14 into "1 a" for the hero band.
 import { resolveBodyNameById } from './server/journal/processors.js';
 import { getMiningSnapshot, commodityValueNow, rockValueNow, colonySystemsOf, setInHotspot, seedRingContext } from './server/journal/mining.js';
@@ -217,6 +233,34 @@ function writeGalleryMeta(data) {
   try { fs.writeFileSync(GALLERY_META, JSON.stringify(data)); } catch (e) { console.error('[Gallery] Write error:', e.message); }
 }
 
+// What the gallery remembers about game shots beside its own entries (1.63.2): the shots deleted on purpose,
+// so no start-up sweep or journal catch-up files them again, and whether the one-time move of old unclaimed
+// F10s to the rolls has run. Its own small file — the gallery map itself is pools of photos and nothing else.
+const GALLERY_SHOTS_FILE = path.join(APP_DIR, 'colony-gallery-shots.json');
+function readShotLedger() {
+  let text;
+  try { text = fs.readFileSync(GALLERY_SHOTS_FILE, 'utf-8'); }
+  catch (e) { return { removed: [], unreadable: !!e && e.code !== 'ENOENT' }; }
+  try {
+    const j = JSON.parse(text);
+    return { ...j, removed: Array.isArray(j.removed) ? j.removed : [] };
+  } catch { return { removed: [], unreadable: true }; }
+}
+function writeShotLedger(ledger) {
+  // A file that is there but could not be read is never written over: it holds what was deleted on purpose.
+  if (ledger.unreadable) { console.error('[Gallery] colony-gallery-shots.json could not be read — left as it is'); return false; }
+  try { fs.writeFileSync(GALLERY_SHOTS_FILE, JSON.stringify(ledger)); return true; }
+  catch (e) { console.error('[Gallery] Shot ledger write error:', e.message); return false; }
+}
+/** A game shot deleted from the gallery is remembered by name and time, so it is never filed again. */
+function noteShotRemoved(entry) {
+  const rec = removedShotRecord(entry, new Date().toISOString());
+  if (!rec) return;
+  const ledger = readShotLedger();
+  ledger.removed.push(rec);
+  writeShotLedger(ledger);
+}
+
 // --- Sightings (the postcard ledger) + F10 screenshot capture ---
 // Gallery keys follow the EXISTING scheme ("system:x" / "system:x:body:y"), so photos
 // recorded here show up on System Detail pages automatically — colonized or not.
@@ -241,6 +285,22 @@ function addImageToGalleryKey(key, entry) {
   writeGalleryMeta(meta);
 }
 
+/** Every Screenshot event in the journals, oldest journal first. One pass; about a second for several hundred files. */
+function readScreenshotEvents(journalDir) {
+  const out = [];
+  for (const file of listJournalFiles(journalDir)) {
+    const p = file.fullPath || file;
+    let text = '';
+    try { text = fs.readFileSync(p, 'utf8'); } catch { continue; }
+    if (!text.includes('"Screenshot"')) continue;
+    for (const line of text.split('\n')) {
+      if (line.indexOf('"event":"Screenshot"') < 0) continue;
+      try { out.push(JSON.parse(line)); } catch { /* a torn line */ }
+    }
+  }
+  return out;
+}
+
 /**
  * Pull in F10 surface shots the gallery never saw. recordGameScreenshot only runs while the exe is
  * live, so a marker taken with it closed has coordinates (the journal keeps those) but no picture —
@@ -248,35 +308,69 @@ function addImageToGalleryKey(key, entry) {
  * commodity, mineral amount and density. Originals stay in ED_Pictures, so they are recoverable.
  *
  * Runs at boot as well as on demand: nobody should have to press a button to see their own history.
- * Idempotent — a shot already in the gallery is skipped by filename.
+ *
+ * A shot is its file name AND its time (1.63.2). Until then this went by the name alone, and the game
+ * reuses names: with no gallery entry carrying "Screenshot_0027.bmp", a 3 Sep marker on body 1 a was
+ * paired with the file of that name in Pictures — a 4 Sep picture of a deposit on 2 f — and filed under
+ * 1 a (14 Nov). Now a marker's shot is adopted only when it is not in the gallery already, was not
+ * deleted from it on purpose, and the file in Pictures was written at the marker's own time.
  */
-function adoptOrphanSurfaceShots(journalDir) {
+function adoptOrphanSurfaceShots(journalDir, events = null) {
   let adopted = 0;
   try {
-    const seen = new Set();
-    for (const arr of Object.values(readGalleryMeta())) {
-      for (const e of arr || []) if (e && e.caption) seen.add(e.caption);
-    }
-    for (const file of listJournalFiles(journalDir)) {
-      const p = file.fullPath || file;
-      let text = '';
-      try { text = fs.readFileSync(p, 'utf8'); } catch { continue; }
-      if (!text.includes('"Screenshot"')) continue;
-      for (const line of text.split('\n')) {
-        if (line.indexOf('"event":"Screenshot"') < 0) continue;
-        let ev; try { ev = JSON.parse(line); } catch { continue; }
-        // Same test the marker list uses: Altitude is written only on/near a surface, so a docked
-        // or in-space shot has none and is not a deposit photo.
-        if (ev.Latitude == null || ev.Altitude == null || ev.Altitude >= 200) continue;
-        const base = path.basename(String(ev.Filename || '').split('\\').pop() || '');
-        if (!base || seen.has(base)) continue;
-        seen.add(base);
-        recordGameScreenshot(ev);
-        adopted += 1;
-      }
+    const meta = readGalleryMeta();
+    const removed = readShotLedger().removed;
+    for (const ev of events || readScreenshotEvents(journalDir)) {
+      // Same test the marker list uses: Altitude is written only on/near a surface, so a docked
+      // or in-space shot has none and is not a deposit photo.
+      if (ev.Latitude == null || ev.Altitude == null || ev.Altitude >= 200) continue;
+      const base = shotBaseName(ev.Filename);
+      if (!base) continue;
+      if (findShot(meta, base, ev.timestamp) || wasRemoved(removed, base, ev.timestamp)) continue;
+      let written = NaN;
+      try { written = fs.statSync(path.join(ED_PICTURES_DIR, base)).mtimeMs; } catch { continue; } // the picture is gone
+      if (!fileIsThisShot(written, ev.timestamp)) continue; // the name belongs to a later picture now
+      if (recordGameScreenshot(ev, { replay: true })) adopted += 1;
     }
   } catch (e) { console.error('[SurfaceMining] shot adoption:', e && e.message); }
   return adopted;
+}
+
+/**
+ * One time, at the first start of 1.63.2: stamp every game shot already in the gallery with the shot it
+ * is, and move the ones no Record-this-spot claimed out of the body and system pictures into their
+ * system's F10 roll (fileShotsForRoll decides; it is pure and tested). A copy of colony-gallery.json goes
+ * to backups/ first, nothing is deleted, and nothing is marked done unless the gallery was read and
+ * written whole.
+ */
+function fileOldShotsOnce(events) {
+  const ledger = readShotLedger();
+  if (ledger.unreadable || ledger.rollMove) return null;
+  let before = null;
+  try { before = JSON.parse(fs.readFileSync(GALLERY_META, 'utf-8')); }
+  catch (e) {
+    if (!e || e.code !== 'ENOENT') { console.error('[Gallery] colony-gallery.json could not be read — old F10 shots left where they are:', e && e.message); return null; }
+    before = {}; // no gallery yet: nothing to move, and nothing to move later either
+  }
+  const sightings = Object.values(liveState().sightings || {}).filter(Boolean);
+  const { meta, report } = fileShotsForRoll(before, { screenshotEvents: events, sightings });
+  const changed = report.stamped > 0 || report.moved > 0;
+  if (changed) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const backup = path.join(BACKUP_DIR, `colony-gallery.before-f10-roll.${stamp}.json`);
+    try {
+      fs.copyFileSync(GALLERY_META, backup);
+      fs.writeFileSync(GALLERY_META, JSON.stringify(meta));
+    } catch (e) {
+      console.error('[Gallery] F10 roll: could not back up or write colony-gallery.json — old F10 shots left where they are:', e && e.message);
+      return null;
+    }
+    console.log(`[Gallery] F10 roll: ${report.moved} unclaimed F10 shot(s) moved out of body and system pictures into their system's roll; ${report.stamped} shot(s) stamped with their own time. Before: ${backup}`);
+  }
+  ledger.rollMove = { at: new Date().toISOString(), moved: report.moved, stamped: report.stamped, unstamped: report.unstamped, misfiled: report.misfiled };
+  writeShotLedger(ledger);
+  if (changed) broadcastEvent({ type: 'gallery_updated', timestamp: new Date().toISOString(), quiet: true });
+  return report;
 }
 
 /**
@@ -443,31 +537,55 @@ function moveGalleryImage(imageId, fromKey, toKey) {
 }
 
 /**
- * In-game F10 Screenshot journal event → copy the BMP into the gallery and attach.
- * If a sighting from the same system was recorded within the window, the shot files
- * under the SIGHTING's gallery key; otherwise under the key derived from the event's
- * own System/Body (still findable on that system's page). The copy is re-encoded to JPEG right
- * after it lands (31.6 MB → ~1.2 MB); the .bmp URL announced first keeps resolving because the
- * image route falls back to the .jpg sibling.
+ * In-game F10 Screenshot journal event → copy the BMP into the gallery and file it.
+ *
+ * WHERE (1.63.2): a shot a "Record this spot" press claims — same system, within the window, either
+ * order — goes into that spot's pictures. Every other F10 goes to the system's F10 roll, carrying where
+ * the journal says it was taken. Until 1.63.2 an unclaimed shot went straight into the pictures of the
+ * nearest body the journal named (the v1.36.0 rule, from when an F10 was only ever a postcard): a cockpit
+ * shot of the carrier became a picture of body 2 b, and a shot taken docked was filed under a "body"
+ * named after the station.
+ *
+ * WHICH SHOT: the file name AND the time, stamped on the entry (shotFile / shotAt). The game reuses file
+ * names, so an event read late (`replay`: a journal catch-up, the start-up sweep) is filed only when the
+ * file in Pictures was written at the event's own time. A shot already in the gallery, or deleted from it
+ * on purpose, is never filed again.
+ *
+ * The copy is re-encoded to JPEG right after it lands (31.6 MB → ~1.2 MB); the .bmp URL announced first
+ * keeps resolving because the image route falls back to the .jpg sibling. Returns true when it was filed.
  */
-function recordGameScreenshot(ev) {
-  const basename = path.basename(String(ev.Filename || '').replace(/\\/g, '/'));
-  if (!basename) return;
+function recordGameScreenshot(ev, { replay = false } = {}) {
+  const basename = shotBaseName(ev && ev.Filename);
+  if (!basename) return false;
   const src = path.join(ED_PICTURES_DIR, basename);
-  if (!fs.existsSync(src)) {
+  let srcStat = null;
+  try { srcStat = fs.statSync(src); } catch { srcStat = null; }
+  if (!srcStat) {
     console.warn(`[Sightings] F10 shot not found at ${src} — non-default screenshot folder?`);
-    return;
+    return false;
+  }
+  if (replay && !fileIsThisShot(srcStat.mtimeMs, ev.timestamp)) {
+    console.warn(`[Sightings] ${basename}: the file in Pictures was written ${new Date(srcStat.mtimeMs).toISOString()}, not at this shot (${ev.timestamp}) — not filed`);
+    return false;
+  }
+  if (findShot(readGalleryMeta(), basename, ev.timestamp)) return false;
+  if (wasRemoved(readShotLedger().removed, basename, ev.timestamp)) return false;
+  const st = readStateFile();
+  const system = ev.System || (st.commanderPosition && st.commanderPosition.systemName) || null;
+  if (!system) {
+    console.warn(`[Sightings] ${basename}: the journal names no system for this shot — not filed`);
+    return false;
   }
   // ALT+F10 hi-res captures run ~500 MB each ("I had no idea it was going to be
   // half a gig!") — don't silently balloon the gallery. Skip with a visible note;
   // the original stays in Pictures for manual attach if genuinely wanted.
   const MAX_ATTACH_BYTES = 100 * 1024 * 1024;
-  const srcSize = fs.statSync(src).size;
+  const srcSize = srcStat.size;
   if (srcSize > MAX_ATTACH_BYTES) {
     const sizeMB = Math.round(srcSize / 1048576);
     console.warn(`[Sightings] Skipped ${basename} (${sizeMB} MB hi-res) — left in Pictures; attach manually if wanted.`);
-    broadcastEvent({ type: 'screenshot_saved', skipped: true, sizeMB, system: ev.System, body: ev.Body || null, timestamp: ev.timestamp });
-    return;
+    broadcastEvent({ type: 'screenshot_saved', skipped: true, sizeMB, system, body: ev.Body || null, timestamp: ev.timestamp });
+    return false;
   }
   const ext = (path.extname(basename) || '.bmp').slice(1).toLowerCase();
   const id = `img_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -476,27 +594,31 @@ function recordGameScreenshot(ev) {
     fs.copyFileSync(src, path.join(GALLERY_DIR, filename));
   } catch (e) {
     console.error('[Sightings] F10 copy failed:', e.message);
-    return;
+    return false;
   }
   const url = `/gallery-images/${filename}`;
   const ts = Date.parse(ev.timestamp) || Date.now();
 
-  // Newest sighting from the same system inside the window adopts the shot.
-  const st = readStateFile();
+  // Newest sighting from the same system inside the window claims the shot; nothing else puts an F10
+  // among a place's pictures.
   const match = Object.values(st.sightings || {})
-    .filter((s) => s && s.systemName === ev.System && Math.abs(ts - Date.parse(s.recordedAt)) <= SIGHTING_ATTACH_WINDOW_MS)
+    .filter((s) => s && s.systemName === system && Math.abs(ts - Date.parse(s.recordedAt)) <= SIGHTING_ATTACH_WINDOW_MS)
     .sort((a, b) => (a.recordedAt < b.recordedAt ? 1 : -1))[0];
-  const key = match ? match.galleryKey : galleryKeyFor(ev.System, ev.Body);
-  addImageToGalleryKey(key, { id, url, caption: basename, addedAt: new Date().toISOString() });
+  const key = match ? match.galleryKey : f10RollKey(system);
+  addImageToGalleryKey(key, {
+    id, url, caption: basename, addedAt: new Date().toISOString(),
+    shotFile: basename, ...(ev.timestamp ? { shotAt: ev.timestamp } : {}), ...(ev.Body ? { shotBody: ev.Body } : {}),
+  });
   if (match) {
     applyStatePatch({ sightings: { __upsert: { [match.id]: { ...match, autoShots: (match.autoShots || 0) + 1 } } } });
   }
-  recentGameShots.push({ ts, system: ev.System, key, imageId: id, url, caption: basename });
+  recentGameShots.push({ ts, system, key, imageId: id, url, caption: basename });
   while (recentGameShots.length > 20) recentGameShots.shift();
   console.log(`[Sightings] F10 shot ${basename} → ${key}${match ? ' (attached to sighting)' : ''}`);
-  broadcastEvent({ type: 'screenshot_saved', system: ev.System, body: ev.Body || null, url, attached: !!match, timestamp: ev.timestamp });
+  broadcastEvent({ type: 'screenshot_saved', system, body: ev.Body || null, url, attached: !!match, roll: !match, timestamp: ev.timestamp });
   if (ext === 'bmp') convertGalleryEntryById(id).catch((e) => console.warn('[Gallery] on-arrival convert:', e && e.message));
   scheduleShotRead({ ev, src, basename, imageId: id });
+  return true;
 }
 
 // --- The co-pilot looks at the shot (1.62.0, Anthropic API only) ---
@@ -554,11 +676,77 @@ function updateGalleryEntry(imageId, fields) {
 // Reading the disk alone could hand back a station record older than the one about to be written.
 const liveState = () => (pendingState ?? readStateFile()) || {};
 
+// --- Arrival briefing (1.64.0) ---
+// Coordinates for systems the commander has none for: the populated-systems store by name, re-indexed every ten minutes.
+let populatedIndex = { at: 0, byName: new Map() };
+function populatedCoords(name) {
+  if (Date.now() - populatedIndex.at > 600000) {
+    const byName = new Map();
+    try { for (const r of getPopulatedSystems().systems || []) if (r && r.name) byName.set(String(r.name).toLowerCase(), [r.x, r.y, r.z]); } catch { /* the store is optional */ }
+    populatedIndex = { at: Date.now(), byName };
+  }
+  const p = populatedIndex.byName.get(String(name || '').toLowerCase());
+  return p && p.every((v) => typeof v === 'number' && Number.isFinite(v)) ? p : null;
+}
+function systemCoords(name) {
+  const k = (liveState().knownSystems || {})[String(name || '').toLowerCase()];
+  const c = k && k.coordinates;
+  if (c && [c.x, c.y, c.z].every((v) => typeof v === 'number' && Number.isFinite(v))) return [c.x, c.y, c.z];
+  return populatedCoords(name);
+}
+/** The briefing for the station the commander is coming in to, from everything on file at this moment. */
+function buildBriefingFor(target) {
+  const st = liveState();
+  const entry = (st.systemFactions || {})[String(target.systemName || '').toLowerCase()] || null;
+  const ticks = getTickHistory().map((t) => Date.parse(t)).filter(Number.isFinite);
+  // What is aboard is in Cargo.json, not in the state (the browser keeps its own copy from the ship_cargo push).
+  let cargo = null;
+  try { const sc = readShipCargo(resolveJournalDir((st.settings || {}).journalDirOverride)); cargo = sc ? sc.items : null; } catch { cargo = null; }
+  return buildArrivalBriefing({
+    state: st, target, cargo, liveMarkets: getLiveMarkets(), liveDocks: getLiveDocks(),
+    feed: feedFor(target.systemName),
+    pending: pendingFor({ systemName: target.systemName, systemAddress: target.systemAddress ?? null, ticks, entry }),
+    routes: provenRoutes(), dockedNeed: dockedPadNeeds(), coords: populatedCoords,
+  });
+}
+
+/**
+ * A settlement terminal that was read (1.91.0): its lockers and key codes are kept for the settlement, put on the
+ * overlay for a few seconds, and the on-foot cards are told to ask again. With "Read settlement terminals from F10
+ * shots" switched off (1.92.0) nothing is kept or shown, whichever read found it.
+ */
+function keepTerminal(terminal, settings) {
+  const s = settings || {};
+  if (!terminal || s.terminalShots === false) return;
+  const room = noteTerminal(terminal);
+  if (!room) return;
+  if (s.overlayEnabled !== false) { for (const m of overlayMessagesFor(room)) sendOverlayMessage(m); }
+  touchOnFoot();
+}
+
+// Where the commander is on foot at a settlement right now, by the on-foot log. Null anywhere else.
+const footSettlementNow = () => { try { return footSettlementOf(onFootSnapshot().now); } catch { return null; } };
+
 function scheduleShotRead({ ev, src, basename, imageId }) {
   const settings = liveState().settings || {};
-  if (!shotReadingOn(settings)) return;
+  // 'full' = the co-pilot reads the shot; 'terminal' (1.92.0) = it does not, and a shot taken on foot at a
+  // settlement is read for a terminal's lockers and key codes only. One shot is one call, never both.
+  const foot = footSettlementNow(); // where the F10 was pressed; the read files the codes under it
+  const read = shotReadFor(settings, { foot, inSrv: isInSrvNow() });
+  if (!read) return;
   const at = Date.parse(ev && ev.timestamp);
   if (!Number.isFinite(at) || Date.now() - at > 120000) return; // an old shot being adopted — never read
+  if (read === 'terminal') {
+    setTimeout(() => {
+      downscaleForVision(src).then((buf) => {
+        if (!buf) return null;
+        const st = liveState();
+        return readTerminalShot({ ev, image: { mediaType: 'image/jpeg', data: buf.toString('base64') }, settings: st.settings || {}, foot })
+          .then((r) => { if (r && r.terminal) keepTerminal(r.terminal, st.settings); });
+      }).catch((e) => console.error('[CopilotShots] terminal read failed:', e && e.message));
+    }, SHOT_READ_DELAY_MS);
+    return;
+  }
   // A deposit shot — on the ground while surface mining is under way — is a HUD record, not the place.
   // Decided from this shot's own event and the live mining state; never by file name (1.62.1).
   let mining = false;
@@ -572,10 +760,15 @@ function scheduleShotRead({ ev, src, basename, imageId }) {
       const dock = st.currentDock || null;
       return readScreenshot({
         ev, image: { mediaType: 'image/jpeg', data: buf.toString('base64') }, state: st, settings: st.settings || {}, seq, inSrv: isInSrvNow(),
-        deps: { broadcastEvent, captureLine: captureStore.capture, canSpeak: copilotCanSpeak, noteLine: noteExternalLine },
+        deps: {
+          broadcastEvent, captureLine: captureStore.capture, canSpeak: copilotCanSpeak, noteLine: noteExternalLine,
+          // Where the commander is on foot, by the app's own name for it: a terminal's key codes are filed under it.
+          footPlace: () => { const n = onFootSnapshot().now; return n ? { place: n.place, system: n.system, body: n.body } : null; },
+        },
       }).then((r) => {
         if (!r) return;
         const now = new Date().toISOString();
+        keepTerminal(r.terminal, st.settings);
         updateGalleryEntry(imageId, {
           vision: { kind: r.kind, description: r.description, tags: r.tags, at: now, model: r.model, ...(r.silent ? { silent: r.silent } : {}), ...(r.fixes && r.fixes.length ? { fixed: r.fixes } : {}) },
           ...(r.line ? { copilotLine: { line: r.line, persona: r.persona, at: now } } : {}),
@@ -621,6 +814,11 @@ function broadcastEvent(event) {
   if (event && event.type === 'copilot_line' && event.id && event.line) {
     try { registerLine(event.id, event.line, event.mood); }
     catch (e) { console.error('[CopilotVoice] register failed:', e && e.message); }
+  }
+  // The add-on game's day turns with the galaxy tick (1.69.0). The tick poll announces a new tick here, so this is
+  // the one line the add-on needs: it knows nothing else of the tick service.
+  if (event && event.type === 'galaxy_tick' && event.lastGalaxyTick) {
+    try { lepusApi.tick(event.lastGalaxyTick); } catch (e) { console.error('[Lepus] tick failed:', e && e.message); }
   }
   const data = `data: ${JSON.stringify(event)}\n\n`;
   let delivered = 0;
@@ -751,6 +949,8 @@ function applyStatePatch(patch, opts = {}) {
   const existing = pendingState ?? readStateFile();
   const merged = mergeStatePatch(existing, patch, opts);
   writeStateDebounced(merged);
+  // The on-foot health warning goes by the settings as they stand (1.86.0): it cannot re-read a file this size four times a second.
+  if (patch.settings) { try { setFootHealthSettings(merged.settings || {}); } catch { /* best-effort */ } }
   broadcastEvent({
     type: 'state_updated',
     source: 'watcher',
@@ -1138,6 +1338,15 @@ function serveStatic(res, reqPath) {
   res.end(buf);
 }
 
+// The add-on game (Bay 42a, 1.65.0). It keeps to server/lepus/ and its own save files: all the server hands it is a
+// folder and a way to say "something changed", and all the server knows of it is the one handler line below.
+// Since 1.69.0 a real run is fed by the game: the watcher hands it every raw journal line (lepusFeed, in the
+// watcher's deps), broadcastEvent hands it the galaxy tick, and the newest journals are read back once at start.
+const lepusApi = createLepusApi({
+  dir: APP_DIR,
+  notify: () => broadcastEvent({ type: 'lepus_changed', quiet: true, timestamp: new Date().toISOString() }),
+});
+
 // Create server
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -1155,6 +1364,45 @@ const server = http.createServer((req, res) => {
   if (needsToken && !validateToken(req)) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Invalid or missing token' }));
+    return;
+  }
+
+  // The add-on game answers its own requests (1.65.0).
+  if (pathname.startsWith('/api/lepus/') && lepusApi.handle(req, res, url)) return;
+
+  // On-foot work (1.66.0): the pickup list, the log of every time on the ground, and the target the commander picked.
+  if (pathname === '/api/onfoot' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(onFootSnapshot()));
+    return;
+  }
+  // The walk in progress (1.90.0): the track so far, where the commander stands, and earlier visits to the same place.
+  if (pathname === '/api/onfoot/live' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(onFootLive() || { visit: null }));
+    return;
+  }
+  // One visit with its walked track and a mark for each kill, pickup and download.
+  if (pathname === '/api/onfoot/visit' && req.method === 'GET') {
+    const one = onFootVisit(url.searchParams.get('id') || '');
+    res.writeHead(one ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(one || { error: 'No such visit' }));
+    return;
+  }
+  if (pathname === '/api/onfoot/target' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      try {
+        const { id } = JSON.parse(body || '{}');
+        setOnFootTarget(id ?? null);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(onFootSnapshot()));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
     return;
   }
 
@@ -1194,6 +1442,13 @@ const server = http.createServer((req, res) => {
   }
 
   // Galaxy BGS tick (runtime-only, from the tick.infomancer.uk poll) — lastGalaxyTick null until first fetch
+  // The arrival briefing as it stands (1.64.0) — for a page opened after the event that built it.
+  if (pathname === '/api/arrival-briefing' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify({ briefing: currentBriefing() }));
+    return;
+  }
+
   if (pathname === '/api/tick' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(getTickInfo()));
@@ -1335,6 +1590,8 @@ const server = http.createServer((req, res) => {
         const sourceIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString();
         const merged = mergeStatePatch(pendingState ?? readStateFile(), incoming, { source: sourceIp });
         writeStateDebounced(merged);
+        // A change on the Settings page reaches the on-foot health warning at once (1.86.0): on or off, and the medkit key.
+        if (incoming && incoming.settings) { try { setFootHealthSettings(merged.settings || {}); } catch { /* best-effort */ } }
         // Broadcast state_updated to all other devices so they re-fetch
         broadcastEvent({ type: 'state_updated', source: sourceIp, timestamp: new Date().toISOString() });
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1766,7 +2023,7 @@ const server = http.createServer((req, res) => {
                   || findCommodityByDisplayName(it.name)
                   || findCommodityByJournalName(`$${String(it.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
                 return {
-                  commodityId: (def && def.id) || String(it.name || '').toLowerCase(),
+                  commodityId: (def && def.id) || bareCommoditySymbol(it.name),
                   name: it.nameLocalised || (def && def.name) || it.name,
                   count: it.stock,
                 };
@@ -1783,31 +2040,13 @@ const server = http.createServer((req, res) => {
           patch.carrierCargo = { __upsert: { [ownerCallsign]: record } };
           marketOutcome = { type: 'fc_cargo', callsign: ownerCallsign, itemCount: record.items.length };
         } else if (!isEphemeralStation(market.stationName, market.stationType, market.marketId)) {
-          const commodities = (market.items || [])
-            .filter((it) => it.stock > 0 && it.buyPrice > 0)
-            .map((it) => {
-              const def = findCommodityByDisplayName(it.nameLocalised || it.name)
-                || findCommodityByDisplayName(it.name)
-                || findCommodityByJournalName(`$${String(it.name || '').replace(/\s+/g, '').toLowerCase()}_name;`);
-              if (!def) return null;
-              return { commodityId: def.id, name: def.name, buyPrice: it.buyPrice, stock: it.stock };
-            })
-            .filter(Boolean);
-          if (commodities.length > 0) {
-            patch.marketSnapshots = {
-              __upsert: {
-                [String(market.marketId)]: {
-                  marketId: market.marketId,
-                  stationName: market.stationName,
-                  systemName: market.systemName || '',
-                  stationType: '',
-                  commodities,
-                  updatedAt: market.timestamp || new Date().toISOString(),
-                },
-              },
-            };
-            marketOutcome = { type: 'snapshot', marketId: market.marketId, stationName: market.stationName, commodityCount: commodities.length };
-          }
+          // The same stored read the watcher writes (1.64.2). This path had a thinner builder of its own — listed
+          // goods in stock only, no demand side, a blank station type — and Refresh replaced the full read of the
+          // station with it, so the station dropped off the Sell page and the briefing's "Wanted here" until its
+          // market was opened again.
+          const snapshot = marketSnapshotFromRead(market);
+          patch.marketSnapshots = { __upsert: { [String(market.marketId)]: snapshot } };
+          marketOutcome = { type: 'snapshot', marketId: market.marketId, stationName: market.stationName, commodityCount: snapshot.commodities.length };
         }
       }
 
@@ -2329,23 +2568,35 @@ const server = http.createServer((req, res) => {
       // commander tags from the photo instead of remembering.
       const meta = readGalleryMeta();
       const attachImage = (m) => {
-        if (!m.body || !m.system) return m;
-        const entries = meta[galleryKeyFor(m.system, m.body)];
-        if (!Array.isArray(entries) || !entries.length) return m;
-        // Filename first; it is exact. A deposit may carry several (every F10 taken inside its
-        // cluster); a lone marker carries one. Time proximity is only a fallback, and only within
-        // two minutes — and it compares against addedAt, which for a shot adopted at boot is the
-        // adoption time, not the shot time, so it is deliberately the last resort.
-        const files = Array.isArray(m.files) && m.files.length ? m.files : (m.file ? [m.file] : []);
+        if (!m.system) return m;
+        // Where a marker's shot can be: the system's F10 roll (every unclaimed shot since 1.63.2) and the
+        // body's own pictures (deposit records filed there before it).
+        const keys = [f10RollKey(m.system), m.body ? galleryKeyFor(m.system, m.body) : null]
+          .filter((k) => k && Array.isArray(meta[k]) && meta[k].length);
+        if (!keys.length) return m;
+        // The shot itself: its file name AND the time the marker was made (1.63.2). The name alone can be
+        // another day's picture — the game reuses names: Screenshot_0033.bmp was a deposit on body 1 a on
+        // 3 Sep and another on 6 Sep, and the September row showed the later photo. A deposit carries every
+        // shot taken inside its cluster; a lone marker carries one.
+        const stamp = m.at || m.firstAt;
+        const shots = Array.isArray(m.shots) && m.shots.length ? m.shots
+          : Array.isArray(m.files) && m.files.length ? m.files.map((f) => ({ file: f, at: stamp }))
+            : m.file ? [{ file: m.file, at: stamp }] : [];
         let hit = null;
-        for (const f of files) {
-          const base = path.basename(String(f || '').replace(/\\/g, '/'));
-          hit = base ? entries.find((e) => e.caption === base) : null;
-          if (hit) break;
+        for (const s of shots) {
+          const found = findShot(meta, s.file, s.at, { keys });
+          if (found) { hit = found.entry; break; }
         }
-        if (!hit) {
-          const at = Date.parse(m.at || m.firstAt);
-          if (Number.isFinite(at)) hit = entries.find((e) => Math.abs(Date.parse(e.addedAt) - at) <= 120000) || null;
+        // Only for a row that names no file at all: a game shot taken within two minutes of it. A row that
+        // does name one gets that shot or nothing — the next deposit's panel is often seconds away.
+        if (!hit && !shots.length) {
+          const at = Date.parse(stamp);
+          if (Number.isFinite(at)) {
+            for (const k of keys) {
+              hit = meta[k].find((e) => isGameShot(e) && Math.abs(entryShotTime(e) - at) <= 120000) || null;
+              if (hit) break;
+            }
+          }
         }
         if (!hit) return m;
         // Any photo attached to a marker is deposit documentation by construction — the HUD panel
@@ -2521,16 +2772,18 @@ const server = http.createServer((req, res) => {
         const removed = { gallery: false, original: false };
         if (entry) {
           writeGalleryMeta(meta);
+          noteShotRemoved(entry); // deleted on purpose: no sweep or catch-up files this shot again (1.63.2)
           const file = entry.url ? path.basename(String(entry.url)) : null;
           if (file) { try { fs.unlinkSync(path.join(GALLERY_DIR, file)); removed.gallery = true; } catch { /* already gone */ } }
           if (input.original) {
-            const base = entry.caption ? path.basename(String(entry.caption).replace(/\\/g, '/')) : '';
+            const named = entry.shotFile || entry.caption; // the stamp survives a re-caption (1.63.2)
+            const base = named ? path.basename(String(named).replace(/\\/g, '/')) : '';
             // Only the very shot this photo came from: the game reuses names, so the Screenshot_0041.bmp in
             // Pictures can be a newer, different picture than the 3 Sep deposit photo of the same name.
             // Deleted only when a marker names the file at this photo's time and the file dates from that
             // marker; anything else is left alone (1.62.1).
             const original = path.join(ED_PICTURES_DIR, base);
-            if (base && isRecordedScreenshotFile(original, entry.addedAt)) {
+            if (base && isRecordedScreenshotFile(original, entry.shotAt || entry.addedAt)) {
               try { fs.unlinkSync(original); removed.original = true; } catch { /* already gone */ }
             }
           }
@@ -3226,6 +3479,8 @@ const server = http.createServer((req, res) => {
         }
         applyStatePatch({ sightings: { __upsert: { [rec.id]: rec } } });
         broadcastEvent({ type: 'sighting_recorded', id: rec.id, system: rec.systemName, body: rec.bodyName, tags: rec.tags, autoShots: rec.autoShots, timestamp: rec.recordedAt });
+        // The shots it claimed just left the F10 roll for this spot's pictures: open tabs refetch the gallery.
+        if (rec.autoShots) broadcastEvent({ type: 'gallery_updated', timestamp: rec.recordedAt, quiet: true });
         console.log(`[Sightings] Recorded ${rec.bodyName || rec.systemName} [${rec.tags.join(', ')}]${rec.autoShots ? ` +${rec.autoShots} F10 shot(s)` : ''}`);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(rec));
@@ -3324,9 +3579,67 @@ const server = http.createServer((req, res) => {
         // older than whatever the server added since the tab loaded — F10 shots, converted urls, the
         // co-pilot's reads. A save keeps all of that; removing a photo is the DELETE route's job.
         const incoming = JSON.parse(body);
-        writeGalleryMeta(mergeGalleryMeta(readGalleryMeta(), incoming));
+        // A photo the browser lists that the server does not hold is that tab's own upload — its file is on
+        // disk by now — or one deleted since the tab loaded, whose file went with it. Only the first is taken:
+        // a stale tab's save must not bring a deleted photo's entry back (1.63.2).
+        const fileOnDisk = (e) => {
+          const f = path.basename(String((e && e.url) || ''));
+          if (!f) return false;
+          return fs.existsSync(path.join(GALLERY_DIR, f)) || (/\.bmp$/i.test(f) && fs.existsSync(path.join(GALLERY_DIR, f.replace(/\.bmp$/i, '.jpg'))));
+        };
+        writeGalleryMeta(mergeGalleryMeta(readGalleryMeta(), incoming, { acceptNew: fileOnDisk }));
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
+    return;
+  }
+
+  // Gallery API: POST /api/gallery/move { imageId } — "Make it a picture of …" (1.63.2). A shot leaves its
+  // system's F10 roll for the pictures of the place the journal says it was taken at: the body, the station
+  // when the journal's "body" is a station's name (it is, docked), or the system when it named neither. The
+  // target is worked out here from the entry itself — the browser names the photo, never a pool.
+  if (pathname === '/api/gallery/move' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const { imageId } = JSON.parse(body || '{}');
+        const meta = readGalleryMeta();
+        let from = null;
+        let entry = null;
+        for (const [key, arr] of Object.entries(meta)) {
+          const e = Array.isArray(arr) ? arr.find((x) => x && x.id === imageId) : null;
+          if (e) { from = key; entry = e; break; }
+        }
+        if (!imageId || !entry) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'no such photo' }));
+          return;
+        }
+        const at = parseGalleryKey(from);
+        if (!at || at.kind !== 'roll') {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'that photo is not in an F10 roll' }));
+          return;
+        }
+        const stations = new Set(Object.values(liveState().knownStations || {})
+          .filter((s) => s && String(s.systemName || '').toLowerCase() === at.system)
+          .map((s) => String(s.stationName || '').toLowerCase()));
+        const to = pictureKeyForShot(at.system, entry.shotBody, stations);
+        meta[from] = meta[from].filter((x) => x !== entry);
+        if (!meta[from].length) delete meta[from];
+        if (!Array.isArray(meta[to])) meta[to] = [];
+        // `picked`: the commander chose this one, so nothing ever files it back into the roll.
+        meta[to].push({ ...entry, picked: true });
+        writeGalleryMeta(meta);
+        console.log(`[Gallery] ${entry.shotFile || entry.caption || imageId}: ${from} → ${to}`);
+        broadcastEvent({ type: 'gallery_updated', imageId, timestamp: new Date().toISOString(), quiet: true });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, key: to }));
       } catch (e) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: e.message }));
@@ -3370,7 +3683,8 @@ const server = http.createServer((req, res) => {
     // an entry goes — along with the JPEG a converted BMP left behind. The id is the filename sans extension.
     if (/\.bmp$/i.test(filename)) { try { fs.unlinkSync(path.join(GALLERY_DIR, filename.replace(/\.bmp$/i, '.jpg'))); } catch {} }
     const meta = readGalleryMeta();
-    if (removeGalleryEntry(meta, filename.replace(/\.\w+$/, ''))) writeGalleryMeta(meta);
+    const gone = removeGalleryEntry(meta, filename.replace(/\.\w+$/, ''));
+    if (gone) { writeGalleryMeta(meta); noteShotRemoved(gone); } // a game shot deleted here is never filed again (1.63.2)
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
     return;
@@ -3630,6 +3944,16 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // The on-foot health warnings, shown one after another (1.86.0): the Settings page's test button, so their size and
+  // place can be judged in the game while standing safe.
+  if (pathname === '/overlay/foot-health-test' && req.method === 'POST') {
+    let out = { steps: 0, seconds: 0 };
+    try { out = runFootHealthTest(); } catch (e) { console.error('[FootHealth] test:', e && e.message); }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, connected: overlayConnected, ...out }));
+    return;
+  }
+
   // Check proxy routes
   for (const [prefix, target] of Object.entries(PROXIES)) {
     if (pathname.startsWith(prefix)) {
@@ -3650,6 +3974,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
+  initTickLog(APP_DIR); // the ticks seen so far, so a closed BGS day has both its ends (1.64.0)
   startTickPoll(broadcastEvent); // galaxy BGS tick awareness (optional; fail-silent)
   // One background pass over the journals for past docking turn-aways (station opinions) — runs once, ever.
   try { backfillDockDenials(resolveJournalDir(((readStateFile() || {}).settings || {}).journalDirOverride)).catch(() => {}); } catch { /* best-effort */ }
@@ -3710,13 +4035,27 @@ server.listen(PORT, '0.0.0.0', () => {
     // Surface mining needs the journal dir too: lat/lon comes from Status.json, which is the only
     // place a surface position exists (never archived, so it must be sampled live).
     initSurfaceMining(APP_DIR, jd);
+    // On-foot work (1.66.0): what is held comes from the game's own locker and backpack files, read here and on every
+    // companion tick; the log of visits is rebuilt from the journals a few seconds after start, further down.
+    // Key codes read off settlement terminals (1.91.0), kept beside the app.
+    { const t = initTerminals(APP_DIR); console.log(t.readable ? `[Terminals] key codes on file for ${t.settlements} settlement(s)` : '[Terminals] settlement-terminals.json could not be read: it is left as it is, and nothing new is kept'); }
+    { const o = initOnFoot(APP_DIR, jd, { broadcastEvent, sendOverlay: sendOverlayMessage, track: trackBetween, liveRadius: liveBodyRadius, codes: terminalsAt, position: livePosition }); console.log(`[OnFoot] ${o.kinds} kind(s) of item held${o.target ? `, working toward ${o.target}` : ', no target picked'}`); }
     // Approach recorder: samples Status.json once a second while a descent is open, nothing otherwise.
     { const a = initApproach(APP_DIR, jd, { broadcastEvent, sendOverlay: sendOverlayMessage, applyStatePatch, readState: readStateFile }); console.log(`[Approach] ${a.runs} run(s) on file at ${a.targets} target(s)`); }
+    // On-foot health warning (1.86.0): reads the status file four times a second while on foot outside the social
+    // areas, and once a second otherwise. It takes health and the two flag fields from it and nothing else.
+    {
+      const fh = initFootHealth(jd, { sendOverlay: sendOverlayMessage, medkits: () => backpackCount('healthpack') });
+      const cfg = setFootHealthSettings(st.settings || {});
+      console.log(`[FootHealth] ${fh.watching ? 'watching the status file' : 'not watching (no journal folder)'}; warnings ${cfg.enabled ? 'on' : 'off'}, medkit key ${cfg.key}`);
+    }
     initMarketMeans(APP_DIR);
     // Goal markets from the journal — the Sell page tag, and every valuation that must NOT price at a goal.
     { const g = initCommunityGoals(jd); console.log(`[Goals] ${g.goals} community goal(s) on file${g.eventAt ? ` (as of ${g.eventAt.slice(0, 16)})` : ''}`); }
     // The Map's Populated layer: seeded from the Spansh regional dump, kept current from the stream.
     { const p = initPopulatedStore(APP_DIR); console.log(`[Populated] ${p.count} systems on file${p.count ? '' : ' — run scripts/gen-populated-systems.mjs to seed'}`); }
+    // Nearby prices from other pilots' uploads, kept from the EDDN feed the radar already receives (1.64.0).
+    { const lm = initLiveMarkets(APP_DIR, { coordsOf: systemCoords }); console.log(`[LiveMarkets] ${lm.markets} nearby market(s) heard this week, ${lm.stations} station(s)`); }
     backfillStationNameHistory(jd);
     // Gallery BMPs → JPEG, one at a time, once the boot work is out of the way.
     setTimeout(() => { convertAllGalleryBmps().catch((e) => console.warn('[Gallery] backfill:', e && e.message)); }, 20_000);
@@ -3772,9 +4111,27 @@ setInterval(() => { sampleMarketHistory().catch(() => {}); }, 6 * 3600e3).unref(
       try {
         const sm = backfillSurfaceMining(jd, listJournalFiles);
         if (sm.added) console.log(`[SurfaceMining] Backfilled ${sm.added} record(s) from ${sm.files} journal(s)`);
-        const shots = adoptOrphanSurfaceShots(jd);
+        // One pass over the journals for every Screenshot event, shared by the one-time filing change and the sweep.
+        const shotEvents = readScreenshotEvents(jd);
+        fileOldShotsOnce(shotEvents);
+        const shots = adoptOrphanSurfaceShots(jd, shotEvents);
         if (shots) console.log(`[SurfaceMining] Adopted ${shots} F10 surface shot(s) the gallery had never seen`);
       } catch (e) { console.error('[SurfaceMining] boot rebuild failed:', e && e.message); }
+
+      // The trade ledger (1.64.0): which faction every purchase and sale was credited to, and the routes flown —
+      // one pass over the journals at every start, nothing kept on disk.
+      try {
+        const tl = rebuildTradeLedger(listJournalFiles(jd));
+        console.log(`[TradeLedger] ${tl.buys} purchase(s) and ${tl.sells} sale(s) in ${tl.files} journal(s), ${tl.routes} route(s) flown`);
+        flushArrival();
+      } catch (e) { console.error('[TradeLedger] rebuild failed:', e && e.message); }
+
+      // The on-foot log (1.66.0): every time on the ground, from every journal, at every start. Nothing is kept on disk
+      // but the target the commander picked.
+      try {
+        const of = rebuildOnFoot(listJournalFiles(jd));
+        console.log(`[OnFoot] ${of.visits} time(s) on the ground and ${of.missions} on-foot mission(s) in ${of.files} journal(s)${of.open ? ', on foot now' : ''}`);
+      } catch (e) { console.error('[OnFoot] rebuild failed:', e && e.message); }
     }, 4000).unref?.();
   } catch (e) {
     console.error('[Mining] init failed:', e && e.message);
@@ -3817,6 +4174,18 @@ setInterval(() => { sampleMarketHistory().catch(() => {}); }, 6 * 3600e3).unref(
     initUpdater({ currentVersion: APP_VERSION, isSea: IS_SEA, broadcast: broadcastEvent });
   } catch (e) { console.error('[Update] init failed:', e && e.message); }
 
+  // The arrival briefing: follows the nav lock and the docking events; built from the state, the live markets and
+  // the trade ledger each time something it reads changes.
+  try { initArrival({ readState: liveState, broadcastEvent, build: buildBriefingFor }); } catch (e) { console.error('[Arrival] init failed:', e && e.message); }
+
+  // The add-on game (1.69.0) reads the newest journals back once, before the first line is fed, to know where the
+  // commander is and how they stand with whom. Nothing in them counts toward a run.
+  try {
+    const jdLepus = resolveJournalDir(((readStateFile() || {}).settings || {}).journalDirOverride);
+    const p = lepusApi.prime(listJournalFiles(jdLepus).map((f) => f.fullPath));
+    console.log(`[Lepus] read ${p.lines} line(s) back from ${p.files} journal(s): ${p.factions} faction standing(s)${p.docked ? ', docked now' : ''}`);
+  } catch (e) { console.error('[Lepus] reading the journals back failed:', e && e.message); }
+
   try {
     startServerWatcher({
       readState: readStateFile,
@@ -3827,6 +4196,8 @@ setInterval(() => { sampleMarketHistory().catch(() => {}); }, 6 * 3600e3).unref(
       recordGameScreenshot,
       // Where the reader stopped, so the next boot carries on from there instead of skipping the gap (1.62.4).
       positionFile: path.join(APP_DIR, 'journal-position.json'),
+      // The add-on game's real run (1.69.0): every raw journal line, live and catching up.
+      lepusFeed: (events) => lepusApi.journal(events),
     });
   } catch (e) {
     console.error('[Watcher] Failed to start:', e && e.message);
@@ -3838,8 +4209,11 @@ setInterval(() => { sampleMarketHistory().catch(() => {}); }, 6 * 3600e3).unref(
 // the exe closes — without this, the tonnes from the last rig you emptied are simply lost.
 function flushOnExit() {
   try { stopServerWatcher(); } catch { /* ignore */ }
+  try { stopFootHealth(); } catch { /* ignore */ }
   try { finalizeSurfaceMining(); } catch { /* ignore */ }
   try { flushMiningLog(); } catch { /* ignore */ }
+  try { flushLiveMarkets(); } catch { /* ignore */ }
+  try { lepusApi.flush(); } catch { /* ignore */ }
 }
 process.on('SIGINT', () => {
   console.log('\nShutting down...');

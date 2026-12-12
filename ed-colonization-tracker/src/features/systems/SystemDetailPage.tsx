@@ -18,7 +18,7 @@ import { SystemBodiesTab } from './SystemBodiesTab';
 import { NearbyExpansionTab } from './NearbyExpansionTab';
 import { CommodityRecommendationModal } from './CommodityRecommendationModal';
 import { ImageGallery } from '@/components/ImageGallery';
-import { galleryKey, useGalleryStore } from '@/store/galleryStore';
+import { galleryKey, f10RollKey, useGalleryStore } from '@/store/galleryStore';
 import type { KnownStation, FSSSignal, StationEconomy } from '@/store/types';
 
 // Extended station type for merged installations list
@@ -1072,6 +1072,10 @@ export function SystemDetailPage() {
         <div className="mt-4">
           <ImageGallery galleryKey={galleryKey(systemName)} title={`${'\u{1F4F7}'} System Screenshots`} />
         </div>
+
+        {/* F10 shots no Record-this-spot claimed (1.63.2). They used to be filed into the pictures of the
+            nearest body the journal named; now they wait here, one click from being a picture of the place. */}
+        <ImageGallery galleryKey={f10RollKey(systemName)} title="F10 shots taken here" roll systemName={systemName} />
 
         {/* No portrait of the system itself — so show what WAS photographed here. The pictures
             already exist against individual bodies and stations; without this they are invisible

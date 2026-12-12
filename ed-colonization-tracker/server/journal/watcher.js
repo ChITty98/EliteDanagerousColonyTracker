@@ -22,11 +22,13 @@ import {
   resolveJournalDir,
   journalDirExists,
 } from './paths.js';
-import { processNewEvents, pollCompanionFiles } from './processors.js';
+import { processNewEvents, pollCompanionFiles, backfillSnapshotIdsAtStart } from './processors.js';
 import { checklistSeed, checklistSnapshot } from './checklist.js';
 import { pollStatus } from '../ai/copilotStatus.js';
 import { getNavLock } from './navLock.js';
+import { arrivalOnNavLock, refreshArrivalSoon } from './arrival.js';
 import { noteMiningLock, tickCompass } from './surfaceMining.js';
+import { tickOnFoot } from './onFoot.js';
 import { setInGame } from '../ai/copilot.js';
 import { checkMiningStall } from './mining.js';
 import { fetchLatestPositionFromJournal } from './extractor.js';
@@ -344,6 +346,10 @@ function initWatcher() {
   try {
     wstate.marketMtimeMs = fs.statSync(path.join(wstate.journalDir, 'Market.json')).mtimeMs;
   } catch { /* no Market.json yet */ }
+
+  // Stored market rows off the raw commodity token (1.64.1), now rather than at the first cargo or market change:
+  // the companion pass that also does it waits for one of those two files to be rewritten.
+  try { backfillSnapshotIdsAtStart(wstate.deps); } catch (e) { console.error('[Watcher] snapshot id backfill failed:', e && e.message); }
 }
 
 // ===== Journal polling =====
@@ -428,6 +434,8 @@ function pollCompanionTick() {
   if (anyChanged) {
     pollCompanionFiles(wstate.journalDir, wstate.deps);
     wstate.lastEventAt = new Date().toISOString();
+    // A market read or a change in the hold changes what the arrival briefing says.
+    try { refreshArrivalSoon(); } catch { /* best-effort */ }
   }
 
   // Status.json live flags (fuel / hardpoints / flight-assist / night-vision /
@@ -439,8 +447,12 @@ function pollCompanionTick() {
   // the moment you select it in the left panel — from orbit, before any drop. This is what lets
   // the commander tag what a site holds without flying to it.
   try { noteMiningLock(getNavLock()); } catch (e) { console.error('[Watcher] surface lock error:', e && e.message); }
+  // The arrival briefing reads the same nav lock: a station targeted in this system is where the commander is headed.
+  try { arrivalOnNavLock(getNavLock()); } catch (e) { console.error('[Watcher] arrival error:', e && e.message); }
   // Breadcrumb track + steering to the surface-mining target, from the same Status.json read.
   try { tickCompass(); } catch (e) { console.error('[Watcher] surface compass error:', e && e.message); }
+  // On-foot work: a rewritten ship locker or backpack changes what the pickup list still needs.
+  try { tickOnFoot(); } catch (e) { console.error('[Watcher] on-foot error:', e && e.message); }
 
   // Mining assist — periodic collection-stall + low-limpet check (a stall is the ABSENCE of events,
   // so it can't live in the journal-event path). No-op unless a mining session is live.

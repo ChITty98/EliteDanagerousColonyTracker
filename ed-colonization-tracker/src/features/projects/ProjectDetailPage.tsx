@@ -2,7 +2,7 @@ import { Fragment, useState, useCallback, useRef, useEffect, useMemo } from 'rea
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAppStore } from '@/store';
 import { computeLiveTons, computeDeliveryRate, formatDuration } from '@/lib/sessionUtils';
-import { COMMODITIES, CATEGORY_ORDER, CATEGORY_LABELS, type CommodityCategory } from '@/data/commodities';
+import { groupProjectCommodities } from '@/lib/projectCommodityGroups';
 import { formatNumber, formatPercent, cleanProjectName, stripConstructionPrefix, cleanJournalString } from '@/lib/utils';
 import { isColonisationShip } from '@/services/journalReader';
 import { rankSources, type SourcePick, type SourceCandidate } from '@/lib/sourceRanking';
@@ -753,22 +753,19 @@ export function ProjectDetailPage() {
             </tr>
           </thead>
           <tbody>
-            {CATEGORY_ORDER.map((category) => {
-              const catCommodities = project.commodities.filter((c) => {
-                // Try id match first; fall back to display-name match. Backwards
-                // compat for projects whose commodityIds were slugified by the old
-                // broken regex (e.g. "vcutioshltr" for "Evacuation Shelter").
-                const def = COMMODITIES.find((d) => d.id === c.commodityId)
-                  ?? COMMODITIES.find((d) => d.name.toLowerCase() === c.name.toLowerCase());
-                return def?.category === category;
-              });
-              if (catCommodities.length === 0) return null;
-
+            {/* Every line the project holds: the dictionary's weight bands, then the commodities it does not
+                carry (1.64.1). The table was built from the dictionary before, so a line outside it was never drawn. */}
+            {groupProjectCommodities(project.commodities).map(({ key: category, label, items: catCommodities }) => {
               return (
                 <Fragment key={category}>
                   <tr>
-                    <td colSpan={(carrierCargoLoaded || showShipCargo) && !isCompleted ? 7 : 6} className="px-4 py-2 text-xs font-semibold uppercase tracking-wider" style={{ color: `var(--color-commodity-${category})` }}>
-                      {CATEGORY_LABELS[category as CommodityCategory]}
+                    <td
+                      colSpan={(carrierCargoLoaded || showShipCargo) && !isCompleted ? 7 : 6}
+                      className={`px-4 py-2 text-xs font-semibold uppercase tracking-wider ${category === 'other' ? 'text-muted-foreground' : ''}`}
+                      style={category === 'other' ? undefined : { color: `var(--color-commodity-${category})` }}
+                      title={category === 'other' ? 'Commodities the app has no weight band for' : undefined}
+                    >
+                      {label}
                     </td>
                   </tr>
                   {catCommodities.map((c) => {

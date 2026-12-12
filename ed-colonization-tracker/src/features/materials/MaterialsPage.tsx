@@ -9,7 +9,7 @@ import {
   type MaterialCategory,
 } from '@/data/engineeringMaterials';
 import { BLUEPRINTS, computeGradeCapacity } from '@/data/blueprints';
-import { materialOverview, bodiesCarrying, shortBody, shortSite, type ColonyBodiesPayload } from '@/lib/colonyBodies';
+import { materialOverview, bodiesCarrying, systemDistances, formatLy, shortBody, shortSite, type ColonyBodiesPayload } from '@/lib/colonyBodies';
 
 // ===== Where to trade (1.61.2) =====
 // The trader follows the material's category — always known, offline. The station comes from the server:
@@ -397,6 +397,8 @@ function Fragment2(props: { children: React.ReactNode }) {
 // Which bodies in your colony systems carry a raw material, and how much of the surface mix it is. The figures are your
 // own scans (the surface ledger keeps every landable body's Materials); Spansh's figure stands in only where you have no
 // scan, and says so. Nothing picked: one row per raw material. A material picked: every colony body that carries it.
+// 1.63.1: distances are measured from where the journal last put you, and the list opens nearest first (the commander:
+// "find bodies near where I am"). The Order switch flips it to richest first and is remembered.
 
 const RAW_MATERIALS = MATERIALS.filter((m) => m.category === 'raw');
 const recall = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -423,10 +425,17 @@ function ColonyBodiesTab() {
   const [hideIcy, setHideIcyState] = useState(() => recall('materials.colonyHideIcy') === '1');
   const setPick = (id: string | null) => { setPickState(id); remember('materials.colonyPick', id); };
   const setHideIcy = (v: boolean) => { setHideIcyState(v); remember('materials.colonyHideIcy', v ? '1' : null); };
+  // Nearest first unless the commander picked richest first.
+  const [order, setOrderState] = useState<'near' | 'rich'>(() => (recall('materials.colonyOrder') === 'rich' ? 'rich' : 'near'));
+  const setOrder = (v: 'near' | 'rich') => { setOrderState(v); remember('materials.colonyOrder', v === 'rich' ? 'rich' : null); };
+  const position = useAppStore((s) => s.commanderPosition);
 
   const shown = useMemo(() => (data ? data.bodies.filter((b) => !(hideIcy && b.icy)) : []), [data, hideIcy]);
-  const overview = useMemo(() => materialOverview(shown, RAW_MATERIALS, inv.raw), [shown, inv]);
-  const rows = useMemo(() => (pick ? bodiesCarrying(shown, pick) : []), [shown, pick]);
+  // Light years from where the journal last put the commander to each colony system. Empty with no position on file.
+  const dist = useMemo(() => systemDistances(data ? data.systems : [], position?.coordinates ?? null, position?.systemName ?? null), [data, position]);
+  const located = dist.size > 0;
+  const overview = useMemo(() => materialOverview(shown, RAW_MATERIALS, inv.raw, located ? dist : null), [shown, inv, dist, located]);
+  const rows = useMemo(() => (pick ? bodiesCarrying(shown, pick, order === 'near' && located ? dist : null) : []), [shown, pick, order, dist, located]);
 
   if (error) return <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Your colony bodies could not be read: {error}.</div>;
   if (!data) return <div className="text-sm text-muted-foreground">Reading your colony bodies…</div>;
@@ -457,6 +466,19 @@ function ColonyBodiesTab() {
               ))}
             </select>
           </div>
+          <div>
+            <label className="block text-sm font-medium mb-2" htmlFor="colony-order">Order</label>
+            <select
+              id="colony-order"
+              value={located ? order : 'rich'}
+              disabled={!located}
+              onChange={(e) => setOrder(e.target.value === 'rich' ? 'rich' : 'near')}
+              className="bg-muted border border-border rounded-lg px-3 py-2 text-sm disabled:opacity-50"
+            >
+              <option value="near">Nearest first</option>
+              <option value="rich">Richest first</option>
+            </select>
+          </div>
           <label className="flex items-center gap-2 pb-2 text-sm text-muted-foreground" htmlFor="colony-hide-icy">
             <input id="colony-hide-icy" type="checkbox" checked={hideIcy} onChange={(e) => setHideIcy(e.target.checked)} />
             Hide icy bodies ({icyCount})
@@ -465,6 +487,11 @@ function ColonyBodiesTab() {
         <div className="text-xs text-muted-foreground">
           {data.bodies.length.toLocaleString()} bodies with a surface mix on file, in {withData} of your {data.systems.length} colony systems.
           {spanshCount > 0 && <> {spanshCount} of them are Spansh figures, where you have no scan of your own.</>}
+        </div>
+        <div className="text-xs text-muted-foreground">
+          {located
+            ? <>Distances are straight-line from <span className="text-foreground">{position?.systemName}</span>, where the journal last put you.</>
+            : <>No position on file for you, so distances are blank and the list is richest first.</>}
         </div>
         {def && (
           <div className="text-xs text-muted-foreground">
@@ -484,6 +511,7 @@ function ColonyBodiesTab() {
                 <th className="text-right px-3 py-2">Colony bodies</th>
                 <th className="text-right px-3 py-2">Best share</th>
                 <th className="text-left px-3 py-2">Richest body</th>
+                <th className="text-left px-3 py-2">Nearest body</th>
               </tr>
             </thead>
             <tbody>
@@ -503,6 +531,11 @@ function ColonyBodiesTab() {
                       ? <>{shortBody(o.best.body, o.best.system)} <span className="text-xs text-muted-foreground">{o.best.system}{o.best.icy ? ' · icy' : ''}</span></>
                       : <span className="text-muted-foreground">on none of your colony bodies</span>}
                   </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {o.nearest
+                      ? <>{shortBody(o.nearest.body, o.nearest.system)} <span className="text-xs text-muted-foreground">{o.nearest.system} · {o.nearest.materials[o.material.id]}% · {formatLy(o.nearestLy)}{o.nearest.icy ? ' · icy' : ''}</span></>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -517,6 +550,7 @@ function ColonyBodiesTab() {
               <tr>
                 <th className="text-left px-3 py-2">Body</th>
                 <th className="text-left px-3 py-2">System</th>
+                <th className="text-right px-3 py-2">Distance</th>
                 <th className="text-right px-3 py-2">{def.displayName}</th>
                 <th className="text-right px-3 py-2">Gravity</th>
                 <th className="text-left px-3 py-2">World</th>
@@ -528,13 +562,14 @@ function ColonyBodiesTab() {
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-muted-foreground">No colony body on file carries {def.displayName}.</td>
+                  <td colSpan={9} className="py-8 text-center text-muted-foreground">No colony body on file carries {def.displayName}.</td>
                 </tr>
               )}
               {rows.map((b) => (
                 <tr key={b.body} className={`border-t border-border/30 ${b.icy ? 'opacity-50' : ''}`}>
                   <td className="px-3 py-2 whitespace-nowrap text-foreground">{shortBody(b.body, b.system)}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{b.system}</td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatLy(dist.get(b.system.toLowerCase()))}</td>
                   <td className="px-3 py-2 text-right tabular-nums font-bold text-foreground">{b.materials[def.id]}%</td>
                   <td className="px-3 py-2 text-right tabular-nums">{b.gravity == null ? '—' : `${b.gravity.toFixed(2)} g`}</td>
                   <td className="px-3 py-2 text-xs">
@@ -560,6 +595,7 @@ function ColonyBodiesTab() {
         )}
         {noLandable.length > 0 && <p>No landable body on file in: {noLandable.join(', ')}.</p>}
         <p>The share is the material&rsquo;s part of the body&rsquo;s surface mix, from the scan. It is not a drop rate. Your colony systems are the ones with a project or marked as colonised.</p>
+        <p>Distance is light years from your current system to the body&rsquo;s system. &ldquo;From the star&rdquo; is the body&rsquo;s own distance from its arrival star.</p>
       </div>
     </div>
   );

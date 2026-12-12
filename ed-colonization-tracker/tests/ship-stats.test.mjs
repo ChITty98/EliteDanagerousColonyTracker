@@ -2,6 +2,7 @@
 // and the journal capture (server/journal/ships.js), 1.60.33.
 import { describe, it, expect } from 'vitest';
 import fixture from './fixtures/loadouts-2026-10.json';
+import mamba from './fixtures/loadout-mamba-2026-11.json';
 import { shipRecordFromLoadout, storedShipsFromEvent, craftFromLaunch, recordCraft, extractShipInventory } from '../server/journal/ships.js';
 import { speedAndBoost, jumpRanges, shieldStrength, craftFigures, massCurveMultiplier, engineeredThrusterCurve, moduleLabel } from '../src/lib/shipStats';
 import { hullFor, thrusterCurve, FSDS } from '../src/data/ships';
@@ -197,5 +198,24 @@ describe('against the shipyard screen (user screenshots, 2026-10-25)', () => {
     expect(sb.speed).toBeCloseTo(481, 0);
     expect(sb.boost).toBeCloseTo(591, 0);
     expect(shieldStrength(r).mj).toBeCloseTo(306, 0);
+  });
+});
+
+describe('against the shipyard and outfitting screens (user screenshots, 2026-11-17)', () => {
+  it('Mamba #51: 497 / 609, 423 MJ, 22.32 unladen, 20.01 laden — 5A Dirty G5 thrusters, a 4A generator and one 0A booster, on coriolis-data\'s hull figures', () => {
+    expect(hullFor('mamba')).toMatchObject({ name: 'Mamba', padClass: 2, speed: 310, boost: 380, hullMass: 250, baseShields: 270, crew: 2, source: 'coriolis-data' });
+    const r = shipRecordFromLoadout({ ...mamba.loadout, event: 'Loadout' });
+    expect(r).toMatchObject({ type: 'mamba', shipId: 51, cargoCapacity: 40, fuelMain: 8 });
+    expect(r.unladenMass).toBeCloseTo(384.4, 1);
+    expect(moduleLabel(r.thrusters)).toBe('5A Dirty G5');
+    const sb = speedAndBoost(r, 0);
+    expect(sb.speed).toBeCloseTo(497, 0);
+    expect(sb.boost).toBeCloseTo(609, 0);
+    const sh = shieldStrength(r);
+    expect(sh.boosters).toBe(1);
+    expect(sh.mj).toBeCloseTo(423, 0);
+    const j = jumpRanges(r);
+    expect(j.unladen).toBeCloseTo(22.32, 1);
+    expect(j.laden).toBeCloseTo(20.01, 1); // a full tank and a full hold, as the screen means it
   });
 });

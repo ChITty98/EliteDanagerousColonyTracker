@@ -48,6 +48,33 @@ describe('merging a browser gallery save', () => {
     expect(meta[K_BODY]).toBeUndefined(); // an emptied key goes with its last photo
   });
 
+  it("a photo the server moved stays where the server filed it; the browser's caption still lands (1.63.2)", () => {
+    const K_ROLL = 'system:col 173 sector ax-j d9-52:f10';
+    const moved = { ...adopted, shotFile: 'Screenshot_0046.bmp', shotAt: '2026-11-02T03:42:55Z', shotBody: "Thagard's Progress" };
+    const server = { [K_BODY]: [older], [K_ROLL]: [moved] };
+    // A tab that loaded before the move still lists both under the body, and has re-captioned one of them.
+    const browser = { [K_BODY]: [older, { id: 'img_2', url: adopted.url, caption: 'Station screen', addedAt: adopted.addedAt }] };
+    const out = mergeGalleryMeta(server, browser);
+    expect(out[K_BODY].map((e) => e.id)).toEqual(['img_1']);
+    expect(out[K_ROLL]).toHaveLength(1);
+    expect(out[K_ROLL][0]).toMatchObject({ id: 'img_2', caption: 'Station screen', shotAt: '2026-11-02T03:42:55Z', shotBody: "Thagard's Progress" });
+    // And a pick out of the roll is not undone by a tab that still shows the shot in the roll.
+    const picked = { ...moved, picked: true };
+    const after = mergeGalleryMeta({ [K_STATION]: [picked] }, { [K_ROLL]: [{ id: 'img_2', url: adopted.url, caption: 'Screenshot_0046.bmp', addedAt: adopted.addedAt }] });
+    expect(after[K_ROLL]).toBeUndefined();
+    expect(after[K_STATION][0]).toMatchObject({ id: 'img_2', picked: true });
+  });
+
+  it('a tab that still lists a deleted photo cannot bring it back; its own new upload still lands (1.63.2)', () => {
+    const upload = { id: 'img_9', url: '/gallery-images/img_9.jpg', caption: 'new upload', addedAt: '2026-11-14T02:00:00Z' };
+    const onDisk = new Set(['img_1.jpg', 'img_9.jpg']); // img_2's file went when it was deleted
+    const acceptNew = (e) => onDisk.has(String(e.url).split('/').pop());
+    const out = mergeGalleryMeta({ [K_BODY]: [older] }, { [K_BODY]: [older, adopted, upload] }, { acceptNew });
+    expect(out[K_BODY].map((e) => e.id)).toEqual(['img_1', 'img_9']);
+    // Without the check every unknown photo is taken, as before.
+    expect(mergeGalleryMeta({ [K_BODY]: [older] }, { [K_BODY]: [older, adopted] })[K_BODY].map((e) => e.id)).toEqual(['img_1', 'img_2']);
+  });
+
   it('an empty server takes the browser copy whole (the one-time migration)', () => {
     const browser = { [K_STATION]: [{ id: 'x', url: '/gallery-images/x.jpg', caption: 'x', addedAt: '2026-11-01T00:00:00Z' }] };
     expect(mergeGalleryMeta({}, browser)).toEqual(browser);

@@ -2,9 +2,11 @@
  * Engineering blueprint catalog.
  *
  * Each entry lists materials consumed per single roll at each grade.
- * Recipes are best-effort from community sources — verify against in-game
- * Engineer Workshop before committing large mats. A `verified: false` flag
- * marks recipes I haven't physically confirmed yet.
+ * Recipes are Frontier's, as published in the coriolis-data repository
+ * (github.com/EDCD/coriolis-data, modifications/blueprints.json, master on
+ * 2026-11-16); the values are copied here, not the file. `verified: true`
+ * marks a recipe checked against it, and tests/blueprints.test.mjs pins every
+ * grade by the material names coriolis-data uses (1.64.3).
  *
  * Adding a new blueprint: append to BLUEPRINTS, ensure every materialId is
  * present in src/data/engineeringMaterials.ts (otherwise the capacity calc
@@ -30,7 +32,7 @@ export interface Blueprint {
   description: string;
   primaryEngineer: string;
   grades: BlueprintGradeRecipe[];
-  verified: boolean;  // true if recipe confirmed in-game
+  verified: boolean;  // true once the recipe is checked against coriolis-data (Frontier's figures)
 }
 
 export const BLUEPRINTS: Blueprint[] = [
@@ -40,24 +42,24 @@ export const BLUEPRINTS: Blueprint[] = [
     module: 'Thrusters',
     description: 'Increases top speed at the cost of integrity, thermal load, and power draw.',
     primaryEngineer: 'Professor Palin (G5)',
-    verified: false,
+    verified: true,
     grades: [
       { grade: 1, ingredients: [
         { materialId: 'legacyfirmware', count: 1 },
       ]},
       { grade: 2, ingredients: [
         { materialId: 'mechanicalequipment', count: 1 },
-        { materialId: 'consumerfirmware', count: 1 },
+        { materialId: 'legacyfirmware', count: 1 },
       ]},
       { grade: 3, ingredients: [
+        { materialId: 'chromium', count: 1 },
         { materialId: 'mechanicalcomponents', count: 1 },
-        { materialId: 'industrialfirmware', count: 1 },
-        { materialId: 'selenium', count: 1 },
+        { materialId: 'legacyfirmware', count: 1 },
       ]},
       { grade: 4, ingredients: [
         { materialId: 'configurablecomponents', count: 1 },
-        { materialId: 'industrialfirmware', count: 1 },
-        { materialId: 'chromium', count: 1 },
+        { materialId: 'consumerfirmware', count: 1 },
+        { materialId: 'selenium', count: 1 },
       ]},
       { grade: 5, ingredients: [
         { materialId: 'pharmaceuticalisolators', count: 1 },
@@ -72,7 +74,7 @@ export const BLUEPRINTS: Blueprint[] = [
     module: 'Frame Shift Drive',
     description: 'Increases optimal mass and FSD jump range. Standard explorer mod.',
     primaryEngineer: 'Felicity Farseer (G5)',
-    verified: false,
+    verified: true,
     grades: [
       { grade: 1, ingredients: [
         { materialId: 'disruptedwakeechoes', count: 1 },
@@ -82,19 +84,19 @@ export const BLUEPRINTS: Blueprint[] = [
         { materialId: 'disruptedwakeechoes', count: 1 },
       ]},
       { grade: 3, ingredients: [
-        { materialId: 'chemicaldistillery', count: 1 },
+        { materialId: 'chemicalprocessors', count: 1 },
+        { materialId: 'phosphorus', count: 1 },
         { materialId: 'wakesolutions', count: 1 },
-        { materialId: 'fsdtelemetry', count: 1 },
       ]},
       { grade: 4, ingredients: [
-        { materialId: 'chemicalmanipulators', count: 1 },
-        { materialId: 'dataminedwake', count: 1 },
-        { materialId: 'fsdtelemetry', count: 1 },
+        { materialId: 'chemicaldistillery', count: 1 },
+        { materialId: 'hyperspacetrajectories', count: 1 },
+        { materialId: 'manganese', count: 1 },
       ]},
       { grade: 5, ingredients: [
-        { materialId: 'pharmaceuticalisolators', count: 1 },
+        { materialId: 'arsenic', count: 1 },
+        { materialId: 'chemicalmanipulators', count: 1 },
         { materialId: 'dataminedwake', count: 1 },
-        { materialId: 'hyperspacetrajectories', count: 1 },
       ]},
     ],
   },

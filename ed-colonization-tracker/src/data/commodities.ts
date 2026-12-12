@@ -34,6 +34,16 @@ export const COMMODITIES: CommodityDefinition[] = [
   { id: "autofabricators", journalName: "$autofabricators_name;", name: "Auto-Fabricators", category: "medium", planetaryOnly: false },
   { id: "geologicalequipment", journalName: "$geologicalequipment_name;", name: "Geological Equipment", category: "medium", planetaryOnly: false },
 
+  // Medium — the consumer goods a tourism settlement asks for (added 2026-11-15 from the depot event of a
+  // Large Tourism Settlement: 108 to 933 t of each). None is surface-only (see server/journal/commodities.js).
+  { id: "animalmeat", journalName: "$animalmeat_name;", name: "Animal Meat", category: "medium", planetaryOnly: false },
+  { id: "beer", journalName: "$beer_name;", name: "Beer", category: "medium", planetaryOnly: false },
+  { id: "coffee", journalName: "$coffee_name;", name: "Coffee", category: "medium", planetaryOnly: false },
+  { id: "fish", journalName: "$fish_name;", name: "Fish", category: "medium", planetaryOnly: false },
+  { id: "liquor", journalName: "$liquor_name;", name: "Liquor", category: "medium", planetaryOnly: false },
+  { id: "tea", journalName: "$tea_name;", name: "Tea", category: "medium", planetaryOnly: false },
+  { id: "wine", journalName: "$wine_name;", name: "Wine", category: "medium", planetaryOnly: false },
+
   // Light (under 100 tons)
   { id: "superconductors", journalName: "$superconductors_name;", name: "Superconductors", category: "light", planetaryOnly: false },
   { id: "computercomponents", journalName: "$computercomponents_name;", name: "Computer Components", category: "light", planetaryOnly: false },
@@ -80,6 +90,15 @@ export function findCommodityByJournalName(journalName: string | undefined | nul
 export function findCommodityByDisplayName(displayName: string | undefined | null): CommodityDefinition | undefined {
   if (!displayName) return undefined;
   return COMMODITY_BY_DISPLAY_NAME.get(displayName.toLowerCase());
+}
+
+/**
+ * The game's bare symbol for a commodity however it is written: "$Beer_Name;" and "beer" both give "beer".
+ * It is the id a commodity the dictionary lacks is stored under, by every reader (1.64.1) — the same rule as
+ * server/journal/commodities.js, which says why.
+ */
+export function bareCommoditySymbol(raw: string | undefined | null): string {
+  return String(raw ?? '').trim().toLowerCase().replace(/^\$/, '').replace(/_name;?$/, '').replace(/\s+/g, '');
 }
 
 /**

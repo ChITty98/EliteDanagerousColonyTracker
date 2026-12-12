@@ -32,6 +32,9 @@ export const HULLS: Record<string, HullStats> = {
   smallcombat01_nx: H('smallcombat01_nx', 'Kestrel Mk II', 1, 271, 360, 190, 225, 1),
   python: H('python', 'Python', 2, 230, 300, 350, 260, 2),
   ferdelance: H('ferdelance', 'Fer-de-Lance', 2, 260, 350, 250, 300, 2),
+  // Mamba: coriolis-data's figures. With them the model gives the shipyard screen back for the commander's own
+  // (5A Dirty G5, 384.4 t unladen): 497 / 609 m/s, and 423 MJ from a 4A generator and one 0A booster (2026-11-17).
+  mamba: H('mamba', 'Mamba', 2, 310, 380, 250, 270, 2),
   krait_mkii: H('krait_mkii', 'Krait Mk II', 2, 240, 330, 320, 220, 3),
   krait_light: H('krait_light', 'Krait Phantom', 2, 250, 350, 270, 200, 2),
   // Mandalay: coriolis-data says 230 t of hull; the shipyard screen says 190 t, and 190 gives its 283 MJ back.

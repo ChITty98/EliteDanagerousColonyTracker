@@ -7,6 +7,7 @@ import { TargetPopup } from '@/components/TargetPopup';
 import { MiningTicker } from '@/components/MiningTicker';
 import { CatchCard } from '@/components/CatchCard';
 import { CopilotPopup } from '@/components/CopilotPopup';
+import { LepusPopupMount } from './LepusMount';
 import { UpdateBanner } from '@/features/update/UpdateBanner';
 
 const navItems = [
@@ -39,7 +40,9 @@ const navItems = [
   // route keeps its path so existing links still resolve; only the label narrowed.
   { to: '/mining', label: 'Asteroid Mining', icon: '\u{26CF}\u{FE0F}' },
   { to: '/surface-mining', label: 'Surface Mining', icon: '\u{1F69C}' },
+  { to: '/on-foot', label: 'On Foot', icon: '\u{1F97E}' },
   { to: '/approach', label: 'Approach', icon: '\u{1F6EC}' },
+  { to: '/dark-lepus', label: 'Dark Lepus', icon: '\u{1F407}' },
   { to: '/journal-stats', label: 'Journal Stats', icon: '\u{1F4D6}' },
   { to: '/settings', label: 'Settings', icon: '\u2699' },
   { to: '/wiki', label: 'Wiki', icon: '\u{1F4DA}' },
@@ -115,6 +118,7 @@ export function Layout() {
       <MiningTicker />
       <CatchCard />
       <CopilotPopup />
+      <LepusPopupMount />
     </div>
   );
 }

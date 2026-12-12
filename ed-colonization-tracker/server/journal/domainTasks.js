@@ -37,6 +37,9 @@ const KINDS = {
 function photographedSystems(gallery) {
   const out = new Set();
   for (const key of Object.keys(gallery || {})) {
+    // The F10 roll (1.63.2) holds shots nobody claimed as a picture of the place — cockpit views, station
+    // screens, deposit panels. A system with only those has still not been photographed.
+    if (/^system:.+:f10$/.test(String(key)) && !/:(body|station):/.test(String(key))) continue;
     const m = /^system:([^:]+)/.exec(String(key));
     if (m) out.add(m[1].toLowerCase());
   }

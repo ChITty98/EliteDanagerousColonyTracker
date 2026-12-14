@@ -7,6 +7,7 @@ import { ChecklistCard } from './ChecklistCard';
 import { OnFootCard } from './OnFootCard';
 import { DomainTasksCard } from './DomainTasksCard';
 import { ArrivalBriefingCard, useArrivalBriefing } from './ArrivalBriefingCard';
+import { ApproachTakeover, ApproachPinned, ApproachFinishBanner, useLiveApproach } from './ApproachTakeover';
 import {
   computeNeedsContent,
   computeScoreContent,
@@ -77,6 +78,13 @@ export function CompanionPage() {
   useEffect(() => {
     if (briefing && briefing.station.marketId != null) setBriefedMarket(briefing.station.marketId);
   }, [briefing]);
+  // The approach takeover (1.94.0): a run in progress takes the page until the dock, the touchdown or the run is dropped.
+  // "Show companion" looks past it for the rest of that run; the next run takes the page again.
+  const approach = useLiveApproach();
+  const [peekRun, setPeekRun] = useState<string | null>(null);
+  const [dismissedFinish, setDismissedFinish] = useState<string | null>(null);
+  const takeover = !!approach.live && peekRun !== approach.live.runId;
+  const approachFinish = !approach.live && approach.finish && approach.finish.runId !== dismissedFinish ? approach.finish : null;
   const [threatAlert, setThreatAlert] = useState<CompanionEvent | null>(null);
   const threatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
@@ -304,6 +312,11 @@ export function CompanionPage() {
         </div>
       </div>
 
+      {approach.live && !takeover ? <ApproachPinned live={approach.live} onBack={() => setPeekRun(null)} /> : null}
+      {approachFinish ? <ApproachFinishBanner finish={approachFinish} onDismiss={() => setDismissedFinish(approachFinish.runId)} /> : null}
+
+      {/* During the approach takeover only the threat banner stays above it; the position and carrier strips wait. */}
+      {!takeover && (<>
       {/* Commander Position — authoritative location + how we determined it */}
       <div className="bg-card border border-border rounded-lg px-4 py-2 mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -389,6 +402,8 @@ export function CompanionPage() {
         </div>
       )}
 
+      </>)}
+
       {/* NPC Threat Alert — flashing red banner, auto-dismisses after 15s */}
       {threatAlert && (
         <div
@@ -420,6 +435,9 @@ export function CompanionPage() {
         </div>
       )}
 
+      {takeover && approach.live ? (
+        <ApproachTakeover live={approach.live} onPeek={() => setPeekRun(approach.live ? approach.live.runId : null)} />
+      ) : (<>
       {/* Target Alert — persistent banner for the most recent FSDTarget */}
       {lastTarget && (
         <div
@@ -805,6 +823,7 @@ export function CompanionPage() {
 
       </div>
       </div>
+      </>)}
     </div>
   );
 }

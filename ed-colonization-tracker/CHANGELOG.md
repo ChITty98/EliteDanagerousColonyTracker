@@ -2,6 +2,15 @@
 
 All notable changes to ED Colony Architect (named ED Colony Tracker through v1.33.0).
 
+## [1.94.0] — 2026-12-14
+
+### Added — 2nd Screen: the approach takes over the Companion
+- **While an approach run is in progress the Companion page gives itself to it,** from the moment the run opens until the dock, the touchdown or the run is dropped. Fed by the same recorder and events as the Approach page; nothing new is worked out.
+- **On it, large enough to read at a glance:** the coach's word (ON TRACK, DECREASE SPEED, ENTRY HOT and the rest) coloured by what it asks, the rest of the coach line under it, and six figures: distance to the target, altitude with the slope, closing speed, the HUD countdown, the time from 100 km (run-up before the gate), and ahead or behind your shortest run there. Under them, your height against the shortest run's line at that distance, the pad once DockingGranted gives one, and a strip of the run's phases with the current one lit.
+- **Only the NPC threat banner stays above it.** "Show companion" brings the usual cards back for the rest of that run, with the approach pinned as one line at the top; tapping the line returns to it. The next run takes the page again.
+- **When the run closes,** a line stands for 20 seconds with where you docked or touched down, the time from 100 km and the shortest run there (or "new shortest run", or "not counted"). A run dropped by leaving the body, jumping or reloading just gives the page back.
+- **A page opened mid-run, or a reconnect,** asks the server for the run in progress, so the takeover starts or ends correctly. A run not heard of for 90 seconds is let go.
+
 ## [1.92.0] — 2026-12-11
 
 ### Added — On Foot: terminal key codes with the co-pilot off

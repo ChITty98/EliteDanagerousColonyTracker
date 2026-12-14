@@ -2,6 +2,17 @@
 
 All notable changes to ED Colony Architect (named ED Colony Tracker through v1.33.0).
 
+## [1.97.0] — 2026-12-14
+
+Changes written in other sessions and brought in together. Each was numbered 1.93.0 or 1.94.0 where it was written, numbers this log had already given to other things, so they are 1.97.0 here.
+
+### Changed — Dark Lepus: the Copperhead replaces the Type-8 Transporter
+- **The second tier's smuggler hull is the Copperhead,** Faulcon DeLacy's medium smuggling ship from update 4.5, in place of the Type-8 Transporter, a cargo hauler. Each tier still has a general, a battle and a smuggler hull, twelve in all.
+- **It seats three** (a pilot and two multicrew seats, per a third-party first look; Frontier's own page has not been checked). The Type-8 seated one. Same tier and role, so its price, its berth and its nickname pool are as the Type-8's were.
+- **A save with a Type-8 in the hangar is carried forward** (save version 20): the ship becomes a Copperhead and keeps its name, condition, repairs, fittings, title cleaning, record, plaudits, nickname, owner and who has flown it. A debrief that names the hull, and a contact's prize of a Type-8, name the Copperhead. What the Journal, the ledger and the wall already say (a ship bought or lost as a Type-8) is left as it was. A copy of the old file is kept beside it, as with every save carried forward.
+- **A picture for it** goes in `lepus-art` as `hull-copperhead`; a `hull-type_8` picture is no longer used.
+- **The Ships page is as it was.** It has had the Copperhead since 1.95.0, with base figures worked back from the shipyard screen, and its seats there stay "not on file". The three seats above are the add-on game's own figure.
+
 ## [1.96.0] — 2026-12-14
 
 ### Added — The Cockpit lists the co-pilot's last 50 lines, and any of them can be rated

@@ -880,6 +880,8 @@ export const padNeedFor = (t) => { const s = padSizeFor(t); return s === 'S' ? 1
 // A small single-seater (Eagle/Sidewinder) is BOTH; the Type-8 is single-seat but NOT cramped; a
 // Cobra/Vulture is cramped but NOT single-seat. The K2 grumble branches on these — one path, two
 // sub-variants. (Kestrel Mk II is crew-1 but has no known journal symbol yet — add once confirmed.)
+// The Copperhead (mediumsmuggler01) is in neither: three seats per a third-party first look, so not single-seat, and
+// whether its flight deck is cramped is not known.
 const SINGLE_SEAT_SHIPS = new Set([
   'sidewinder', 'eagle', 'empire_eagle', 'hauler', 'viper', 'viper_mkiv',
   'diamondback', 'diamondbackxl', 'type6', 'type7', 'type8', 'dolphin', 'empire_courier',
@@ -908,6 +910,7 @@ const SHIP_ROLES = {
   sidewinder: 'multi', adder: 'multi', cobramkiii: 'multi', cobramkiv: 'multi', cobramkv: 'multi',
   python: 'multi', python_nx: 'multi', anaconda: 'multi',
   empire_trader: 'multi', empire_courier: 'multi', cutter: 'multi',
+  // The Copperhead (mediumsmuggler01) is a smuggling ship, a role this table has no name for: left out, so null.
 };
 export const shipRole = (t) => SHIP_ROLES[String(t || '').toLowerCase()] || null;
 

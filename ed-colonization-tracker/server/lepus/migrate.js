@@ -33,7 +33,32 @@ export function migrate(j) {
   if (j.version === 16) fromV16(j);
   if (j.version === 17) fromV17(j);
   if (j.version === 18) fromV18(j);
+  if (j.version === 19) fromV19(j);
   return j.version === R.SAVE_VERSION ? j : null;
+}
+
+/**
+ * 1.85 to 1.97: the Copperhead replaces the Type-8 Transporter as the second tier's smuggler hull. Every Type-8 the
+ * hangar holds becomes a Copperhead and keeps everything else: its name, condition, repairs, fittings, title
+ * cleaning, record, plaudits, nickname, owner and who has flown it. Same tier and role, so its price, its berth and
+ * its nickname pool do not change; it seats three now, not one. The hull named in a debrief still kept, and a
+ * contact's prize of a Type-8, become the Copperhead too. What the Journal, the ledger and the wall already say in
+ * words (a ship bought or destroyed as a Type-8) is the record of what happened and is left as it was. No dice.
+ */
+function fromV19(j) {
+  const OLD = 'type_8';
+  const NEW = 'copperhead';
+  for (const x of j.ships || []) if (x && x.hull === OLD) x.hull = NEW;
+  for (const m of j.missions || []) {
+    const team = m && m.debrief && Array.isArray(m.debrief.team) ? m.debrief.team : [];
+    for (const t of team) if (t && t.hull === OLD) t.hull = NEW;
+  }
+  const prize = j.real && j.real.contact && j.real.contact.prize;
+  if (prize && prize.hull === OLD) prize.hull = NEW;
+  if (j.event && j.event.hull === OLD) j.event.hull = NEW;
+  if (j.candidate && j.candidate.hull === OLD) j.candidate.hull = NEW;
+  j.version = 20;
+  return j;
 }
 
 /**

@@ -488,8 +488,8 @@ describe('carrying a 1.84 save forward', () => {
     const points = kept.reduce((n, m) => n + sizeOf(m), 0);
     expect(kept.length).toBeGreaterThan(3);
     const j = migrate(asV18(s));
-    expect(j.version).toBe(19);
-    expect(R.SAVE_VERSION).toBe(19);
+    expect(j.version).toBe(20);
+    expect(R.SAVE_VERSION).toBe(20);
     expect(j.hunt).toEqual(newHunt());
     expect(j.final).toBeNull();
     expect(j.legend).toEqual({ points });
@@ -519,10 +519,10 @@ describe('carrying a 1.84 save forward', () => {
       const text = JSON.stringify(asV18(played()));
       fs.writeFileSync(path.join(dir, RUN_FILES.sim), text);
       const j = loadRun(dir, 'sim');
-      expect(j).toMatchObject({ version: 19, mode: 'sim', hunt: { at: 0 } });
+      expect(j).toMatchObject({ version: 20, mode: 'sim', hunt: { at: 0 } });
       expect(fs.readdirSync(dir).sort()).toEqual(['dark-lepus-sim.json', 'dark-lepus-sim.v18-backup.json']);
       expect(fs.readFileSync(path.join(dir, 'dark-lepus-sim.v18-backup.json'), 'utf8')).toBe(text);
-      expect(JSON.parse(fs.readFileSync(path.join(dir, RUN_FILES.sim), 'utf8')).version).toBe(19);
+      expect(JSON.parse(fs.readFileSync(path.join(dir, RUN_FILES.sim), 'utf8')).version).toBe(20);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

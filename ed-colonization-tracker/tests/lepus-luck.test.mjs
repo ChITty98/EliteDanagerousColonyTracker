@@ -874,7 +874,7 @@ describe('carrying a 1.71 save forward', () => {
     const rolls = before.rng.rolls;
     const j = migrate(structuredClone(before));
     expect(j.version).toBe(R.SAVE_VERSION);
-    expect(R.SAVE_VERSION).toBe(19);
+    expect(R.SAVE_VERSION).toBe(20);
     expect(j.rng.rolls).toBe(rolls + 3);
     expect(j.log.slice(-3).map((r) => r.what)).toEqual(['carried over: Fixture One: Jealousy', 'carried over: Fixture Two: Jealousy', 'carried over: candidate: Jealousy']);
     for (const a of j.agents) {

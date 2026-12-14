@@ -89,7 +89,7 @@ describe('carrying a 1.81 save forward', () => {
     delete old.faces;
     old.candidate = { name: 'Fixture Candidate', spec: 'spy' };
     const j = migrate(old);
-    expect(j.version).toBe(19);
+    expect(j.version).toBe(20);
     const [a1, a2, a3] = j.agents;
     expect(a1.face).toBe(bucket(first));
     expect(a2.face).not.toBe(a1.face);

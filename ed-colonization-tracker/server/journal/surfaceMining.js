@@ -1677,6 +1677,16 @@ export function liveBodyRadius(body) {
 }
 
 /**
+ * Where the game puts the commander on a body right now, with the body's radius and the height above the ground
+ * (1.95.0, for a light or dark mark). From Status.json's position and nothing else of it. Null with no position.
+ */
+export function liveBodyFix() {
+  const pos = readSurfacePosition();
+  if (!pos || pos.lat == null || pos.lon == null || !pos.body) return null;
+  return { lat: pos.lat, lon: pos.lon, body: pos.body, radius: pos.radius, altitude: pos.altitude };
+}
+
+/**
  * Breadcrumbs for the given bodies — the map's line, the coverage corridor, the route planner's
  * terrain graph and the pace all read this. SRV and on-foot samples only: anything the file holds
  * from the ship (older builds sampled every low pass) is not a drive and stays out. Two windows:

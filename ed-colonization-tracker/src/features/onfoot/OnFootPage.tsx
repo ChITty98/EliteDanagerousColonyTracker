@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { duration, fetchVisit, listed, placeOf, useLiveWalk, useOnFoot, when, type ListRow, type OnFootSnapshot, type Tally, type TerminalCodes, type Visit, type VisitDetail } from './useOnFoot';
+import { duration, fetchVisit, listed, placeOf, useLiveWalk, useOnFoot, when, type ListRow, type MarkLocker, type OnFootSnapshot, type Tally, type TerminalCodes, type Visit, type VisitDetail } from './useOnFoot';
 import { TargetChooser } from './TargetPicker';
 import { KeyCodes, WalkMap } from './WalkMap';
 
@@ -11,7 +11,7 @@ import { KeyCodes, WalkMap } from './WalkMap';
 type Tab = 'visits' | 'totals';
 
 export function OnFootPage() {
-  const { data, error, setTarget } = useOnFoot();
+  const { data, error, setTarget, markLocker } = useOnFoot();
   const [tab, setTab] = useState<Tab>('visits');
   if (!data) return <div className="text-sm text-muted-foreground">{error ?? 'Reading the on-foot log…'}</div>;
   return (
@@ -24,7 +24,7 @@ export function OnFootPage() {
       </div>
 
       {error && <div role="alert" className="rounded border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-400">{error}</div>}
-      {data.now && <NowCard v={data.now} codes={data.codes ?? null} />}
+      {data.now && <NowCard v={data.now} codes={data.codes ?? null} onMark={markLocker} />}
       <PickupListCard data={data} onPick={setTarget} />
 
       <div className="flex gap-2 border-b border-border">
@@ -47,9 +47,31 @@ export function OnFootPage() {
 
 // ===== on foot now =====
 
-function NowCard({ v, codes }: { v: Visit; codes: TerminalCodes | null }) {
+const sum = (items: Tally[]): number => items.reduce((n, t) => n + t.count, 0);
+
+/** The visit's lists as one line of counts (1.94.0): what is read in the middle of a fight is the map and the codes. */
+function countsLine(v: Visit): string {
+  const k = v.kills;
+  const logged = k.bounty + k.bonds;
+  const kills = k.atLeast > logged ? `at least ${k.atLeast} kills` : logged ? `${logged} ${logged === 1 ? 'kill' : 'kills'} logged` : 'no kills logged';
+  const used = sum(v.used) + sum(v.spent) + sum(v.dropped);
+  return [
+    kills,
+    `${sum(v.pickedUp)} picked up${v.stolen > 0 ? ` (${v.stolen} marked stolen)` : ''}`,
+    `${sum(v.received)} downloaded or handed over`,
+    used ? `${used} used, spent or dropped` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/**
+ * The visit in progress. Since 1.94.0 it reads top to bottom as it is used on the ground: the mission, the map, the
+ * key codes. The lists of what was picked up, downloaded and used are one line of counts until it is tapped ("the
+ * iPad UI is very hard to read while it's all kicking off": they stood between the heading and the codes).
+ */
+function NowCard({ v, codes, onMark }: { v: Visit; codes: TerminalCodes | null; onMark: MarkLocker }) {
   // The live map (1.90.0): only a landing has a position; a walk around a port has none.
   const live = useLiveWalk(v.kind === 'landed');
+  const [lists, setLists] = useState(false);
   return (
     <section className="rounded-lg border border-sky-500/40 bg-sky-500/5 p-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -59,14 +81,25 @@ function NowCard({ v, codes }: { v: Visit; codes: TerminalCodes | null }) {
         <span className="ml-auto text-xs text-muted-foreground">since {when(v.start)}</span>
       </div>
       <MissionLines v={v} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-3">
-        <Column title="Kills"><KillsText v={v} /></Column>
-        <Column title="Picked up">{v.pickedUp.length ? listed(v.pickedUp) : 'Nothing yet'}{v.stolen > 0 && <span className="text-amber-400"> · {v.stolen} marked stolen</span>}</Column>
-        <Column title="Downloaded or handed over">{v.received.length ? listed(v.received) : 'Nothing yet'}</Column>
-        <Column title="Used and spent">{usedText(v) || 'Nothing yet'}</Column>
-      </div>
-      {codes && <KeyCodes codes={codes} />}
-      {live && <WalkMap detail={live} here={live.here} earlier={live.earlier} />}
+      {live && <WalkMap detail={live} here={live.here} earlier={live.earlier} codes={codes} follow />}
+      {codes && <KeyCodes codes={codes} onMark={onMark} />}
+      <button
+        type="button"
+        aria-expanded={lists}
+        onClick={() => setLists((o) => !o)}
+        className="mt-4 flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 rounded border border-border px-3 py-2 text-left text-sm text-foreground hover:bg-muted/30"
+      >
+        <span>{countsLine(v)}</span>
+        <span className="ml-auto text-xs text-muted-foreground">{lists ? 'Hide the lists' : 'Show the lists'}</span>
+      </button>
+      {lists && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-3">
+          <Column title="Kills"><KillsText v={v} /></Column>
+          <Column title="Picked up">{v.pickedUp.length ? listed(v.pickedUp) : 'Nothing yet'}{v.stolen > 0 && <span className="text-amber-400"> · {v.stolen} marked stolen</span>}</Column>
+          <Column title="Downloaded or handed over">{v.received.length ? listed(v.received) : 'Nothing yet'}</Column>
+          <Column title="Used and spent">{usedText(v) || 'Nothing yet'}</Column>
+        </div>
+      )}
     </section>
   );
 }

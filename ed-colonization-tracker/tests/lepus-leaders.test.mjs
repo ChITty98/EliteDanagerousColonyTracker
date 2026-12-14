@@ -110,6 +110,21 @@ describe('the regard meter', () => {
   });
 });
 
+/** A request to an add-on API; the answer's status, content type and body (parsed when it is JSON). */
+function request(api, method, url, body) {
+  return new Promise((resolve) => {
+    const req = Readable.from(body === undefined ? [] : [Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))]);
+    req.method = method;
+    req.headers = {};
+    const res = {
+      status: 0, type: null,
+      writeHead(code, head = {}) { this.status = code; this.type = head['Content-Type'] || null; },
+      end(data) { resolve({ status: this.status, type: this.type, body: this.type === 'application/json' ? JSON.parse(String(data)) : data }); },
+    };
+    if (!api.handle(req, res, new URL(url, 'http://localhost'))) resolve({ status: 0, type: null, body: null });
+  });
+}
+
 describe("a leader's picture", () => {
   let dir;
   let api;
@@ -119,20 +134,7 @@ describe("a leader's picture", () => {
     api = createLepusApi({ dir, notify: () => {}, now: () => 1234567 });
   });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
-  /** A request; the answer's status, content type and body (parsed when it is JSON). */
-  function call(method, url, body) {
-    return new Promise((resolve) => {
-      const req = Readable.from(body === undefined ? [] : [Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))]);
-      req.method = method;
-      req.headers = {};
-      const res = {
-        status: 0, type: null,
-        writeHead(code, head = {}) { this.status = code; this.type = head['Content-Type'] || null; },
-        end(data) { resolve({ status: this.status, type: this.type, body: this.type === 'application/json' ? JSON.parse(String(data)) : data }); },
-      };
-      if (!api.handle(req, res, new URL(url, 'http://localhost'))) resolve({ status: 0, type: null, body: null });
-    });
-  }
+  const call = (method, url, body) => request(api, method, url, body);
   const file = (key) => path.join(dir, ART_FOLDER, `leader-${key}.png`);
 
   it('is kept beside the saves as a PNG named by its faction, listed with the view, served, and can be taken away', async () => {
@@ -157,6 +159,83 @@ describe("a leader's picture", () => {
     fs.writeFileSync(path.join(dir, ART_FOLDER, 'fixture-other.png'), png);
     expect((await call('GET', '/api/lepus/art/fixture-other')).status).toBe(404);
     expect((await call('GET', '/api/lepus/art/leader-..%2Ffixture-other')).status).toBe(404);
+  });
+});
+
+// 1.93.0 — "Use my next F10": the host says which screenshot it filed last, and the page is handed it only when it
+// was taken after the button was hit.
+describe("the commander's next F10, for a leader's picture", () => {
+  const T = 1_800_000_000_000;      // the host's time when the button is hit
+  let dir;
+  let shot;                         // what the host's latestShot() answers
+  let api;
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('fixture screenshot bytes')]);
+  const put = (name, bytes = jpeg) => { const f = path.join(dir, name); fs.writeFileSync(f, bytes); return f; };
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lepus-shot-'));
+    shot = null;
+    api = createLepusApi({ dir, notify: () => {}, now: () => T, latestShot: () => shot });
+  });
+  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+  const call = (method, url) => request(api, method, url);
+
+  it('is not offered by a host that files no screenshots', async () => {
+    const plain = createLepusApi({ dir, notify: () => {}, now: () => T });
+    expect((await request(plain, 'GET', '/api/lepus/shot')).body).toEqual({ ok: true, watch: false, now: T, shot: null });
+    expect((await request(plain, 'GET', `/api/lepus/shot?since=${T - 5000}`)).body.shot).toBe(null);
+    expect((await request(plain, 'GET', '/api/lepus/shot/image?id=img_fixture')).status).toBe(404);
+  });
+
+  it('tells the page the host\'s time first, and names no screenshot until asked for one since a time', async () => {
+    shot = { id: 'img_fixture_1', at: T + 3000, filedAt: T + 4000, file: put('img_fixture_1.jpg') };
+    expect((await call('GET', '/api/lepus/shot')).body).toEqual({ ok: true, watch: true, now: T, shot: null });
+    expect((await call('GET', '/api/lepus/shot?since=0')).body.shot).toBe(null);
+    expect((await call('GET', '/api/lepus/shot?since=nonsense')).body.shot).toBe(null);
+  });
+
+  it('hands over a screenshot filed after the button was hit, and its picture by its id only', async () => {
+    expect((await call('GET', `/api/lepus/shot?since=${T}`)).body.shot).toBe(null);            // none taken yet
+    // Taken 300 ms after the button: the game stamps it to the second, so its time is a little before the button's.
+    shot = { id: 'img_fixture_2', at: T - 700, filedAt: T + 1900, file: put('img_fixture_2.jpg') };
+    expect((await call('GET', `/api/lepus/shot?since=${T}`)).body).toEqual({ ok: true, watch: true, now: T, shot: { id: 'img_fixture_2', at: T - 700 } });
+    const pic = await call('GET', '/api/lepus/shot/image?id=img_fixture_2');
+    expect(pic).toMatchObject({ status: 200, type: 'image/jpeg' });
+    expect(Buffer.from(pic.body).equals(jpeg)).toBe(true);
+    expect((await call('GET', '/api/lepus/shot/image?id=img_fixture_1')).status).toBe(404);   // not the newest
+    expect((await call('GET', '/api/lepus/shot/image')).status).toBe(404);
+    expect((await call('GET', `/api/lepus/shot/image?id=${encodeURIComponent('../img_fixture_2')}`)).status).toBe(404);
+  });
+
+  it('never hands over one filed before the button, nor an old one the host only read afterwards', async () => {
+    shot = { id: 'img_fixture_3', at: T - 4000, filedAt: T - 2500, file: put('img_fixture_3.jpg') };
+    expect((await call('GET', `/api/lepus/shot?since=${T}`)).body.shot).toBe(null);            // filed before
+    shot = { id: 'img_fixture_4', at: T - 60_000, filedAt: T + 500, file: put('img_fixture_4.jpg') };
+    expect((await call('GET', `/api/lepus/shot?since=${T}`)).body.shot).toBe(null);            // taken a minute before
+  });
+
+  it('serves a PNG or a BMP as what it is, and nothing that is not a picture', async () => {
+    shot = { id: 'img_fixture_5', at: T + 1000, filedAt: T + 2000, file: put('img_fixture_5.bmp', Buffer.from('BM fixture')) };
+    expect(await call('GET', '/api/lepus/shot/image?id=img_fixture_5')).toMatchObject({ status: 200, type: 'image/bmp' });
+    shot = { id: 'img_fixture_6', at: T + 1000, filedAt: T + 2000, file: put('img_fixture_6.txt', Buffer.from('not a picture')) };
+    expect((await call('GET', '/api/lepus/shot/image?id=img_fixture_6')).status).toBe(404);
+    shot = { id: 'img_fixture_7', at: T + 1000, filedAt: T + 2000, file: path.join(dir, 'gone.jpg') };
+    expect((await call('GET', '/api/lepus/shot/image?id=img_fixture_7')).status).toBe(404);     // the file has gone
+  });
+
+  it('treats a host that answers badly, or fails, as having no screenshot', async () => {
+    for (const bad of [{ id: 7, at: T + 1, filedAt: T + 2, file: 'x.jpg' }, { id: 'img_x', at: 'soon', filedAt: T + 2, file: 'x.jpg' }, { id: 'img_x', at: T + 1, filedAt: T + 2 }, 'a screenshot']) {
+      shot = bad;
+      expect((await call('GET', `/api/lepus/shot?since=${T}`)).body).toMatchObject({ ok: true, watch: true, shot: null });
+      expect((await call('GET', '/api/lepus/shot/image?id=img_x')).status).toBe(404);
+    }
+    const failing = createLepusApi({ dir, notify: () => {}, now: () => T, latestShot: () => { throw new Error('fixture failure'); } });
+    expect((await request(failing, 'GET', `/api/lepus/shot?since=${T}`)).body).toMatchObject({ ok: true, watch: true, shot: null });
+  });
+
+  it('answers a GET only, and writes nothing', async () => {
+    expect((await request(api, 'POST', '/api/lepus/shot', {})).status).toBe(404);
+    expect((await request(api, 'DELETE', '/api/lepus/shot/image?id=img_fixture_2')).status).toBe(404);
+    expect(fs.readdirSync(dir)).toEqual([]);
   });
 });
 

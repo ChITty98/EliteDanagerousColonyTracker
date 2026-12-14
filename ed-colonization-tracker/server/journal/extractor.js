@@ -844,14 +844,14 @@ const SHIP_NAMES = {
   typex_2: 'Alliance Crusader', typex_3: 'Alliance Challenger', viper: 'Viper Mk III', viper_mkiv: 'Viper Mk IV', vulture: 'Vulture',
   // 2025–2026 hulls, named exactly as the commander's own journal localises them (Ship_Localised).
   corsair: 'Corsair', explorer_nx: 'Caspian Explorer', lakonminer: 'Type-11 Prospector',
-  smallcombat01_nx: 'Kestrel Mk II', mediumtransport01: 'Lynx Highliner',
+  smallcombat01_nx: 'Kestrel Mk II', mediumtransport01: 'Lynx Highliner', mediumsmuggler01: 'Copperhead',
 };
 export const friendlyShip = (t) => SHIP_NAMES[t] || t;
 
 // Landing-pad size per hull — what decides whether a signal's approach is a problem in THIS ship.
 // Only hulls whose pad size is settled are listed; anything else returns null and the surface-mining
-// page asks the commander once and remembers. Kestrel Mk II and Lynx Highliner take their size from
-// Frontier's own internal ids ("smallcombat01", "mediumtransport01"); the Caspian Explorer and the
+// page asks the commander once and remembers. Kestrel Mk II, Lynx Highliner and Copperhead take their size from
+// Frontier's own internal ids ("smallcombat01", "mediumtransport01", "mediumsmuggler01"); the Caspian Explorer and the
 // Type-11 Prospector are deliberately absent — no verified data, so no guess.
 const SHIP_PAD_SIZES = {
   // small
@@ -862,7 +862,7 @@ const SHIP_PAD_SIZES = {
   type6: 'M', asp: 'M', asp_scout: 'M', independant_trader: 'M', federation_dropship: 'M',
   federation_dropship_mkii: 'M', federation_gunship: 'M', krait_mkii: 'M', krait_light: 'M',
   python: 'M', python_nx: 'M', ferdelance: 'M', mamba: 'M', typex: 'M', typex_2: 'M', typex_3: 'M',
-  mandalay: 'M', corsair: 'M', type8: 'M', mediumtransport01: 'M',
+  mandalay: 'M', corsair: 'M', type8: 'M', mediumtransport01: 'M', mediumsmuggler01: 'M',
   // large
   type7: 'L', type9: 'L', type9_military: 'L', anaconda: 'L', federation_corvette: 'L', cutter: 'L',
   orca: 'L', belugaliner: 'L', empire_trader: 'L', panthermkii: 'L',

@@ -118,7 +118,7 @@ function rowsOfLive(m) {
  * @param {Array}  [o.cargo]       the ship's cargo from Cargo.json: [{ name, commodityId, count }]
  * @param {number} [o.now]
  */
-export function buildArrivalBriefing({ state, target, liveMarkets = [], liveDocks = {}, feed = null, pending = null, routes = [], dockedNeed = {}, coords = null, cargo = null, now = Date.now() } = {}) {
+export function buildArrivalBriefing({ state, target, liveMarkets = [], liveDocks = {}, feed = null, pending = null, routes = [], dockedNeed = {}, coords = null, cargo = null, daylight = null, now = Date.now() } = {}) {
   const s = state || {};
   if (!target || (!target.stationName && target.marketId == null)) return null;
   const ks = s.knownStations || {};
@@ -414,5 +414,7 @@ export function buildArrivalBriefing({ state, target, liveMarkets = [], liveDock
     landing, owner, war, credit, feed: feedOut, pending: pendingOut,
     hold, haul, deals: deals.slice(0, LINES), wanted: wanted.slice(0, LINES), proven,
     market: hereView ? { at: hereView.at, source: hereView.source } : null,
+    // Light or dark at a surface place (1.95.0), as server/journal/daylight.js worked it out; null for anywhere else.
+    daylight: daylight || null,
   };
 }

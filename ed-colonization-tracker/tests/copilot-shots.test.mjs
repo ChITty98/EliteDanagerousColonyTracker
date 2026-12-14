@@ -237,6 +237,24 @@ describe('screenshot reading', () => {
     expect(said).toEqual([]); // an empty line is not spoken
   });
 
+  // 1.93.1 — "the copilot is yelling at me for getting the locker pics": four of the first six real terminal shots got
+  // a line about stopping mid-raid. The rule lives in the prompt, since a paid line is never thrown away.
+  it('the reader is told what a terminal shot is for: a confirmation or nothing, never a complaint, and a cut-off row is left out', async () => {
+    reply = { ...terminalRead, line: 'Processing: two key codes kept.' };
+    const r = await readScreenshot({ ev: { timestamp: iso(), System: SYS }, image: img, state: state(null), settings, seq: noteShotTaken(), deps: { ...deps(), footPlace: () => ({ place: 'Fixture Forge', system: 'Fixture System', body: 'Fixture System 2 f' }) } });
+    const system = calls[0].system[0].text;
+    expect(system).toMatch(/A terminal_screen is the commander handing you a room's lockers and key codes to keep/);
+    expect(system).toMatch(/only confirms what you read: the room, and how many key codes/);
+    expect(system).toMatch(/Never complain about, tease or hurry the commander for taking it/);
+    expect(system).toMatch(/say nothing of anything else on the shot \(a mission count, the helmet display\)/);
+    expect(system).toMatch(/Never say a key code aloud/);
+    expect(system).toMatch(/a row cut off at its top or bottom edge, whose name is not printed in full, is left out/);
+    expect(system).not.toMatch(/or a terminal_screen unless something on it is genuinely worth a remark/);
+    // A confirmation it does write is spoken as written.
+    expect(r.line).toBe('Processing: two key codes kept.');
+    expect(said).toHaveLength(1);
+  });
+
   it('with nobody on foot by the journal, the settlement is the one printed on the screen and the system the shot\'s own', async () => {
     reply = terminalRead;
     const r = await readScreenshot({ ev: { timestamp: iso(), System: SYS, Body: 'Fixture Body' }, image: img, state: state(null), settings, seq: noteShotTaken(), deps: deps() });
@@ -309,6 +327,7 @@ describe('screenshot reading', () => {
     const system = calls[0].system[0].text;
     expect(system).toMatch(/KEYCODE/);
     expect(system).toMatch(/Never guess a digit/);
+    expect(system).toMatch(/a row cut off at its top or bottom edge, whose name is not printed in full, is left out/); // 1.93.1
     expect(system).not.toMatch(/TARS|co-pilot|in character/i); // no persona and no line to write
     expect(system.length).toBeLessThan(1600);
     expect(said).toEqual([]);

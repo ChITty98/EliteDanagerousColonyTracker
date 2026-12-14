@@ -111,6 +111,95 @@ describe('mission opportunities', () => {
     expect(s.board.offers.filter((o) => o.kind === 'breakout')).toHaveLength(1);
   });
 
+  // 1.96.0 — the aligned faction's work comes first, and a young organization is offered nothing at high risk.
+  /** A bay in a system of four factions, three of which give work (one is wary of the organization). */
+  const LOCALS = [LEAD, 'Fixture Rival', 'Fixture League', 'Fixture Ring'];
+  function localBay(seed) {
+    const s = bay(seed);
+    s.local = { systemAddress: 'fixture', system: 'Fixture System', day: 0, factions: LOCALS.map((name) => ({ name, influence: 0.25 })) };
+    s.regard['fixture ring'] = { name: 'Fixture Ring', points: -R.REGARD.cap, dealings: 3, calls: 0, day: 0 };
+    return s;
+  }
+  const boardsOver = (seeds, prepare = () => {}) => {
+    const out = [];
+    for (let seed = 1; seed <= seeds; seed++) {
+      const s = localBay(seed);
+      prepare(s);
+      go(s, mins(6), dockLead);
+      if (s.board) out.push(s);
+    }
+    return out;
+  };
+
+  it("put the aligned faction's work first: the board's first job is its own, with no draw (1.96.0)", () => {
+    R.INTEL.newWork = [1, 1, 1, 1];
+    R.BAY_EVENTS.chance = 0;
+    const runs = boardsOver(120);
+    expect(runs).toHaveLength(120);
+    for (const s of runs) {
+      expect(s.board.offers).toHaveLength(3);
+      expect(s.board.offers[0].giver).toBe(LEAD);
+      // two draws of "who it is for", for the second and third jobs: the first had none
+      expect(s.log.filter((r) => /^board: who the .* is for$/.test(r.what))).toHaveLength(2);
+      for (const o of s.board.offers) expect(o.giver).not.toBe('Fixture Ring');   // it gives the organization no work
+    }
+  });
+
+  it('draw the aligned faction for the other jobs as often as every other faction together (1.96.0)', () => {
+    expect(R.BOARD.leadShare).toBe(1 / 2);
+    R.INTEL.newWork = [1, 1, 1, 1];
+    R.BAY_EVENTS.chance = 0;
+    const runs = boardsOver(400);
+    const later = runs.flatMap((s) => s.board.offers.slice(1));
+    const share = later.filter((o) => o.giver === LEAD).length / later.length;
+    expect(later).toHaveLength(800);
+    expect(share).toBeGreaterThan(0.44);
+    expect(share).toBeLessThan(0.56);
+    // and the dice say so: the aligned faction's draw is logged at a half, another faction's at a quarter
+    const draws = runs.flatMap((s) => s.log.filter((r) => /^board: who the .* is for$/.test(r.what)));
+    expect(new Set(draws.map((r) => `${r.result}:${r.chance}`))).toEqual(new Set([`${LEAD}:0.5`, 'Fixture Rival:0.25', 'Fixture League:0.25']));
+  });
+
+  it('draw as before when the aligned faction gives no work: every faction that does is as likely as the next (1.96.0)', () => {
+    R.INTEL.newWork = [1, 1, 1, 1];
+    R.BAY_EVENTS.chance = 0;
+    const runs = boardsOver(60, (s) => { s.regard[LEAD.toLowerCase()] = { name: LEAD, points: -R.REGARD.cap, dealings: 3, calls: 0, day: 0 }; });
+    for (const s of runs) {
+      expect(s.board.offers.every((o) => o.giver === 'Fixture Rival' || o.giver === 'Fixture League')).toBe(true);
+      expect(s.log.filter((r) => /^board: who the .* is for$/.test(r.what)).every((r) => r.chance === 0.5)).toBe(true);
+    }
+  });
+
+  it('offer a young organization nothing at high risk, until it has sent five teams (1.96.0)', () => {
+    expect(R.BOARD.youngUntil).toBe(5);
+    R.INTEL.newWork = [1, 1, 1, 1];
+    R.BAY_EVENTS.chance = 0;
+    const risksAt = (sent) => boardsOver(300, (s) => { s.stats.missionsSent = sent; }).flatMap((s) => s.board.offers.map((o) => o.risk));
+    for (const sent of [0, 4]) {
+      const risks = risksAt(sent);
+      expect(risks).toHaveLength(900);
+      expect(risks.includes('high')).toBe(false);
+      // low and medium keep the proportion they had: 0.45 to 0.35
+      const low = risks.filter((r) => r === 'low').length / risks.length;
+      expect(low).toBeGreaterThan(0.51);
+      expect(low).toBeLessThan(0.62);
+    }
+    const grown = risksAt(5);
+    const high = grown.filter((r) => r === 'high').length / grown.length;
+    expect(high).toBeGreaterThan(0.15);
+    expect(high).toBeLessThan(0.25);
+  });
+
+  it('still offer a young organization a score to settle at high risk: that is its own rule (1.96.0)', () => {
+    R.INTEL.newWork = [0, 0, 0, 0];
+    R.BAY_EVENTS.chance = 0;
+    const s = localBay(5);
+    expect(s.stats.missionsSent).toBe(0);
+    s.scores.push({ id: 'k1', fallen: 'Fixture Fallen', by: 'the Fixture crew', kind: 'heist', level: 2, day: 0, settled: null, closed: false });
+    go(s, mins(6), dockLead);
+    expect(s.board.offers.map((o) => [o.kind, o.risk, o.target])).toEqual([['revenge', 'high', 'k1']]);
+  });
+
   it('say on the Bay 42a tab how often each level brings them, in words', () => {
     const s = bay();
     const intel = view(s).bay.tracks.find((t) => t.id === 'intel');

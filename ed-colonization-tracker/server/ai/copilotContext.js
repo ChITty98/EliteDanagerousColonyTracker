@@ -1282,7 +1282,7 @@ let lastDamageBeatAt = 0;
 let lastDamageRank = 0; // 0 none / 1 scratched / 2 hit / 3 serious / 4 critical — lets a WORSENING hull escalate through the cooldown
 const DAMAGE_COOLDOWN_MS = 30000;
 
-export function detectDamageSeverity(parsed, state) {
+export function detectDamageSeverity(parsed, state, { afoot = false } = {}) {
   const events = (parsed && parsed.allEvents) || [];
   const now = Date.now();
   const isRecent = (ts) => { const t = Date.parse(ts); return Number.isFinite(t) && now - t < 120000; };
@@ -1292,8 +1292,11 @@ export function detectDamageSeverity(parsed, state) {
   if (hasHullDmg && recent.some((e) => e.event === 'SupercruiseExit' || e.event === 'Touchdown')) return null;
 
   const hullDmg = recent.find((e) => e.event === 'HullDamage' && typeof e.Health === 'number');
-  const underAttack = recent.some((e) => e.event === 'UnderAttack');
-  const shieldsDown = recent.some((e) => e.event === 'ShieldState' && e.ShieldsUp === false);
+  // 1.93.1 — on foot the commander is the one being shot at, not the hull: the journal writes UnderAttack (Target
+  // "You") for a rifle round as it does for a cannon shell, and on 2026-12-14 three "hull" lines were spoken into a
+  // raid on foot. Out of the ship, only the game's own HullDamage line still means the hull.
+  const underAttack = !afoot && recent.some((e) => e.event === 'UnderAttack');
+  const shieldsDown = !afoot && recent.some((e) => e.event === 'ShieldState' && e.ShieldsUp === false);
 
   if (!hullDmg && !underAttack && !shieldsDown) return null;
 

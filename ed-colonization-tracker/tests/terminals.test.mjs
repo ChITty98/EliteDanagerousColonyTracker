@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initTerminals, noteTerminal, terminalsAt, overlayLinesFor, overlayMessagesFor, shortLocker, TERMINALS_FILE, CODES_PLACE } from '../server/journal/terminals.js';
+import { initTerminals, noteTerminal, terminalsAt, markLocker, clearLockerMarks, overlayLinesFor, overlayMessagesFor, shortLocker, TERMINALS_FILE, CODES_PLACE, SAME_TERMINAL_M } from '../server/journal/terminals.js';
 
 const SYS = 'Fixture System';
 const reading = (over = {}) => ({
@@ -100,5 +100,102 @@ describe('the key codes on the overlay', () => {
     expect(msgs.slice(0, 3).every((m) => m.ttl === CODES_PLACE.seconds && m.x === CODES_PLACE.x && m.text)).toBe(true);
     expect(msgs[3]).toMatchObject({ text: '', ttl: 1 });
     expect(overlayMessagesFor(null)).toEqual([]);
+  });
+});
+
+// 1.94.0 — "give me a way to mark off the lockers as completed", and "a map of where everything is based on my
+// traffic": the journal names neither the container an item came from nor the room, so a tick is how a locker gets a
+// place on the map, and a terminal shot places the terminal.
+describe('ticks and pins', () => {
+  let dir;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'terminals-')); initTerminals(dir); noteTerminal(reading()); });
+  const onFile = () => JSON.parse(fs.readFileSync(path.join(dir, TERMINALS_FILE), 'utf8'));
+  const ROOM = { building: 'INDUSTRIAL PRODUCTION', room: 'PROCESSING' };
+  const locker = (place, name) => place.rooms[0].lockers.find((l) => l.name === name);
+  const RADIUS = 2921990; // the body the first real readings were made on, in metres
+  const HERE = { lat: 59.9700, lon: -29.1300 };
+
+  it('a tick is kept with when it was made, and a second tap takes it off again', () => {
+    const got = markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'industrial locker 3', done: true, at: '2026-12-14T02:52:00Z' });
+    expect(locker(got, 'INDUSTRIAL LOCKER 3')).toEqual({ name: 'INDUSTRIAL LOCKER 3', code: '5402', at: '2026-12-01T06:14:00Z', doneAt: '2026-12-14T02:52:00Z' });
+    expect(locker(got, 'INDUSTRIAL LOCKER 4').doneAt).toBeUndefined();
+    // a locker with no key code can be ticked as well
+    expect(locker(markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 7', done: true, at: '2026-12-14T02:53:00Z' }), 'INDUSTRIAL LOCKER 7').doneAt).toBe('2026-12-14T02:53:00Z');
+    // it is on file, and there again after a restart
+    initTerminals(dir);
+    expect(locker(terminalsAt('Fixture Forge', SYS), 'INDUSTRIAL LOCKER 3').doneAt).toBe('2026-12-14T02:52:00Z');
+    const off = markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 3', done: false });
+    expect(locker(off, 'INDUSTRIAL LOCKER 3')).toEqual({ name: 'INDUSTRIAL LOCKER 3', code: '5402', at: '2026-12-01T06:14:00Z' });
+  });
+
+  it('a tick made on foot there pins the locker where the commander stands; the latest such tick moves the pin; unticking leaves it', () => {
+    let got = markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 3', done: true, at: '2026-12-14T02:52:00Z', pos: HERE });
+    expect(locker(got, 'INDUSTRIAL LOCKER 3').pin).toEqual({ ...HERE, at: '2026-12-14T02:52:00Z' });
+    got = markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 3', done: false });
+    expect(locker(got, 'INDUSTRIAL LOCKER 3').pin).toEqual({ ...HERE, at: '2026-12-14T02:52:00Z' });
+    expect(locker(got, 'INDUSTRIAL LOCKER 3').doneAt).toBeUndefined();
+    // ticked again from the ship (no position): done, and the pin stays where it was
+    got = markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 3', done: true, at: '2026-12-15T01:00:00Z', pos: null });
+    expect(locker(got, 'INDUSTRIAL LOCKER 3')).toMatchObject({ doneAt: '2026-12-15T01:00:00Z', pin: { ...HERE, at: '2026-12-14T02:52:00Z' } });
+    // ticked at its door on a later visit: the pin moves there
+    got = markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 3', done: true, at: '2026-12-20T01:00:00Z', pos: { lat: 59.9701, lon: -29.1302 } });
+    expect(locker(got, 'INDUSTRIAL LOCKER 3').pin).toEqual({ lat: 59.9701, lon: -29.1302, at: '2026-12-20T01:00:00Z' });
+    // a position that is not one is no pin
+    got = markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 4', done: true, pos: { lat: null, lon: undefined } });
+    expect(locker(got, 'INDUSTRIAL LOCKER 4').pin).toBeUndefined();
+  });
+
+  it('a later reading of the room keeps the tick and the pin, and a new key code replaces the old one under them', () => {
+    markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 4', done: true, at: '2026-12-14T02:52:00Z', pos: HERE });
+    const room = noteTerminal(reading({ seenAt: '2026-12-14T02:55:00Z', lockers: [{ name: 'INDUSTRIAL LOCKER 4', code: '7777' }, { name: 'INDUSTRIAL LOCKER 3', code: null }] }));
+    expect(room.lockers.find((l) => l.name === 'INDUSTRIAL LOCKER 4')).toEqual({ name: 'INDUSTRIAL LOCKER 4', code: '7777', at: '2026-12-14T02:55:00Z', doneAt: '2026-12-14T02:52:00Z', pin: { ...HERE, at: '2026-12-14T02:52:00Z' } });
+  });
+
+  it('"Clear marks" unticks the whole settlement and leaves every pin', () => {
+    markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 3', done: true, pos: HERE });
+    markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 7', done: true });
+    noteTerminal(reading({ settlement: 'Fixture Works', lockers: [{ name: 'LOCKER 9', code: '9999' }] }));
+    markLocker({ settlement: 'Fixture Works', system: SYS, ...ROOM, name: 'LOCKER 9', done: true });
+    expect(clearLockerMarks('Fixture Forge', SYS)).toBe(2);
+    const forge = terminalsAt('Fixture Forge', SYS);
+    expect(forge.rooms[0].lockers.some((l) => l.doneAt)).toBe(false);
+    expect(locker(forge, 'INDUSTRIAL LOCKER 3').pin).toMatchObject(HERE);
+    expect(terminalsAt('Fixture Works', SYS).rooms[0].lockers[0].doneAt).toBeTruthy(); // another settlement's marks are its own
+    expect(clearLockerMarks('Fixture Forge', SYS)).toBe(0);
+    expect(clearLockerMarks('Nowhere', SYS)).toBe(0);
+  });
+
+  it('a locker, room or settlement that is not on file is not made up', () => {
+    const before = JSON.stringify(onFile());
+    expect(markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 99', done: true })).toBeNull();
+    expect(markLocker({ settlement: 'Fixture Forge', system: SYS, building: 'HABITAT', room: 'DORM', name: 'INDUSTRIAL LOCKER 3', done: true })).toBeNull();
+    expect(markLocker({ settlement: 'Nowhere', system: SYS, ...ROOM, name: 'INDUSTRIAL LOCKER 3', done: true })).toBeNull();
+    expect(markLocker({ settlement: 'Fixture Forge', system: SYS, ...ROOM, name: '', done: true })).toBeNull();
+    expect(markLocker()).toBeNull();
+    expect(JSON.stringify(onFile())).toBe(before);
+  });
+
+  it('a terminal shot places the terminal: shots taken within ten metres are one terminal, one further off is another', () => {
+    expect(terminalsAt('Fixture Forge', SYS).terminals).toEqual([]);
+    const m = 1 / (RADIUS * Math.PI / 180); // one metre of latitude, in degrees
+    noteTerminal(reading({ seenAt: '2026-12-14T02:30:03Z', pos: { ...HERE, radius: RADIUS } }));
+    noteTerminal(reading({ room: 'FOYER', seenAt: '2026-12-14T02:33:10Z', lockers: [{ name: 'LOCKER 1', code: '0042' }], pos: { lat: HERE.lat + 4 * m, lon: HERE.lon, radius: RADIUS } }));
+    expect(terminalsAt('Fixture Forge', SYS).terminals).toEqual([{ ...HERE, at: '2026-12-14T02:33:10Z' }]); // the first spot, the latest read
+    noteTerminal(reading({ seenAt: '2026-12-14T02:50:06Z', pos: { lat: HERE.lat + 82 * m, lon: HERE.lon, radius: RADIUS } }));
+    expect(SAME_TERMINAL_M).toBe(10);
+    expect(terminalsAt('Fixture Forge', SYS).terminals).toHaveLength(2);
+    // a reading with no position, or one that is not a position, adds none
+    noteTerminal(reading({ seenAt: '2026-12-14T02:51:00Z' }));
+    noteTerminal(reading({ seenAt: '2026-12-14T02:52:00Z', pos: { lat: 'x', lon: null } }));
+    expect(terminalsAt('Fixture Forge', SYS).terminals).toHaveLength(2);
+    // with no size for the body on file, only the very same spot is the same terminal
+    noteTerminal(reading({ seenAt: '2026-12-14T02:53:00Z', pos: { lat: HERE.lat + 4 * m, lon: HERE.lon } }));
+    expect(terminalsAt('Fixture Forge', SYS).terminals).toHaveLength(3);
+  });
+
+  it('a file written before 1.94.0 reads as it did: no ticks, no pins, no terminals', () => {
+    fs.writeFileSync(path.join(dir, TERMINALS_FILE), JSON.stringify({ version: 1, settlements: { 'fixture system|fixture forge': { name: 'Fixture Forge', system: SYS, body: 'Fixture System 2 f', at: '2026-12-01T06:14:00Z', rooms: [{ building: 'INDUSTRIAL PRODUCTION', room: 'PROCESSING', at: '2026-12-01T06:14:00Z', lockers: [{ name: 'INDUSTRIAL LOCKER 3', code: '5402', at: '2026-12-01T06:14:00Z' }] }] } } }));
+    expect(initTerminals(dir)).toEqual({ settlements: 1, readable: true });
+    expect(terminalsAt('Fixture Forge', SYS)).toEqual({ name: 'Fixture Forge', system: SYS, terminals: [], rooms: [{ building: 'INDUSTRIAL PRODUCTION', room: 'PROCESSING', at: '2026-12-01T06:14:00Z', lockers: [{ name: 'INDUSTRIAL LOCKER 3', code: '5402', at: '2026-12-01T06:14:00Z' }] }] });
   });
 });

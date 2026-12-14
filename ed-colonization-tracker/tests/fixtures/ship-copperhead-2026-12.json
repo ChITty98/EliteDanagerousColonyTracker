@@ -1,0 +1,131 @@
+{
+ "note": "The Copperhead (journal type mediumsmuggler01) as the app recorded it from its Loadout on 2026-12-14, trimmed: no name, no ident, no credit figures. The shipyard screen the same evening read 438 / 650 m/s, 34.12 ly unladen, 22.78 ly laden, 465 shields, 280.0 t hull.",
+ "record": {
+  "shipId": 53,
+  "type": "mediumsmuggler01",
+  "unladenMass": 531.200012,
+  "cargoCapacity": 240,
+  "maxJumpRange": 34.115215,
+  "fuelMain": 32,
+  "fuelReserve": 0.63,
+  "thrusters": {
+   "item": "int_engine_size6_class5",
+   "slot": "MainEngines",
+   "size": 6,
+   "rating": "A",
+   "engineering": {
+    "blueprint": "Engine_Dirty",
+    "grade": 5,
+    "experimental": null,
+    "modifiers": {
+     "Integrity": {
+      "value": 105.400002,
+      "original": 124
+     },
+     "PowerDraw": {
+      "value": 8.4672,
+      "original": 7.56
+     },
+     "EngineOptimalMass": {
+      "value": 1260,
+      "original": 1440
+     },
+     "EngineOptPerformance": {
+      "value": 140,
+      "original": 100
+     },
+     "EngineHeatRate": {
+      "value": 2.08,
+      "original": 1.3
+     }
+    }
+   }
+  },
+  "fsd": {
+   "item": "int_hyperdrive_overcharge_size5_class5",
+   "slot": "FrameShiftDrive",
+   "size": 5,
+   "rating": "A",
+   "engineering": {
+    "blueprint": "FSD_LongRange",
+    "grade": 3,
+    "experimental": null,
+    "modifiers": {
+     "Mass": {
+      "value": 24,
+      "original": 20
+     },
+     "Integrity": {
+      "value": 109.199997,
+      "original": 120
+     },
+     "PowerDraw": {
+      "value": 0.654,
+      "original": 0.6
+     },
+     "FSDOptimalMass": {
+      "value": 1586.25,
+      "original": 1175
+     }
+    }
+   },
+   "overcharge": true
+  },
+  "shieldGenerator": {
+   "item": "int_shieldgenerator_size6_class5",
+   "slot": "Slot01_Size6",
+   "size": 6,
+   "rating": "A",
+   "engineering": {
+    "blueprint": "ShieldGenerator_Reinforced",
+    "grade": 3,
+    "experimental": null,
+    "modifiers": {
+     "ShieldGenStrength": {
+      "value": 151.200012,
+      "original": 120.000008
+     },
+     "BrokenRegenRate": {
+      "value": 4.797,
+      "original": 5.33
+     },
+     "EnergyPerRegen": {
+      "value": 0.648,
+      "original": 0.6
+     },
+     "KineticResistance": {
+      "value": 46.299999,
+      "original": 39.999996
+     },
+     "ThermicResistance": {
+      "value": -7.4,
+      "original": -20.000004
+     },
+     "ExplosiveResistance": {
+      "value": 55.25,
+      "original": 50
+     }
+    }
+   },
+   "biweave": false,
+   "prismatic": false
+  },
+  "shieldBoosters": [],
+  "guardianFsdBooster": null,
+  "srvBays": [
+   {
+    "item": "int_buggybay_size2_class2",
+    "slot": "Slot07_Size4",
+    "size": 2,
+    "rating": "D",
+    "engineering": null,
+    "large": false
+   }
+  ],
+  "fighterBays": [],
+  "planetaryApproach": true,
+  "name": null,
+  "ident": null,
+  "updatedAt": "2026-12-14T04:19:50Z"
+ }
+}

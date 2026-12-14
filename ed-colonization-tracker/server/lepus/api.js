@@ -16,12 +16,19 @@
 //   POST /api/lepus/sim                       { type, ... }: the simulation panel (reset, next, dock, onfoot, time, tick, fastforward)
 //   POST /api/lepus/real                      { type: 'start', leadFaction } begins your run; { type: 'abandon', sure: true } puts it aside
 //   POST|DELETE /api/lepus/portrait?faction=  a leader's picture, a PNG the page cropped (1.81.0), or take it away
+//   GET  /api/lepus/shot[?since=]             the commander's next F10 for such a picture (1.93.0): the host's time, and
+//                                             with ?since= the screenshot the host has filed since then, if any
+//   GET  /api/lepus/shot/image?id=            that screenshot's picture, and no other
+//
+// A host that files the game's screenshots may also give latestShot(): its newest one as { id, at, filedAt, file }
+// (when it was taken, when the host filed it, and where the picture is). Without it the page offers no "next F10".
 //
 // What the host calls:
 //   journal(events)   raw journal lines, as it reads them, live or catching up
 //   tick(iso)         the galaxy's daily tick, when it sees one
 //   prime(paths)      journal files to read back once at start-up, to learn where things stand; nothing in them counts
 //   flush()           write what is waiting, before the host closes
+//   landing()         after journal() was given a dock: the words a co-pilot may say of your run, or null (1.96.0)
 // Every answer carries the fresh view, so the page needs no second fetch. With it go the leaders' pictures and past
 // runs' scores (1.85.0), which are kept in a file of their own beside the saves (store.js).
 
@@ -35,6 +42,7 @@ import { addScore, keepRun, loadRun, loadScores, saveRun, shelveRun } from './st
 import { beginFeed, feed, galaxyTick, mergeTrack, newTrack, standingOf, track } from './journalFeed.js';
 import { lc } from './core.js';
 import { leaderKey } from './leaders.js';
+import { landingIds, landingLine } from './landing.js';
 
 // A simulation's stand-in rivals (1.80.0), when the journal has read no system with the aligned faction in it.
 const SIM_RIVALS = ['The Rival Syndicate', 'The Rival Combine', 'The Rival League'];
@@ -47,6 +55,11 @@ export const ART_FOLDER = 'lepus-art';
 const BODY_CAP = 64 * 1024;
 const LAZY_SAVE_MS = 10 * 1000;     // play time alone is written this long after it moved, at the latest
 const QUIET_PING_MS = 15 * 1000;    // and shown this often at most: the page's countdowns need no more
+
+// The commander's next F10 (1.93.0). The game stamps a screenshot to the second, so one taken just after the button
+// was hit can carry a time up to a second before it: that much slack, and a little for the two clocks, is allowed.
+const SHOT_SLACK_MS = 1500;
+const SHOT_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', bmp: 'image/bmp' };
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const isPng = (buf) => Buffer.isBuffer(buf) && buf.length > PNG.length && buf.subarray(0, PNG.length).equals(PNG);
@@ -85,17 +98,21 @@ function readBody(req) {
 }
 
 /**
- * @param {{ dir: string, notify?: () => void, now?: () => number }} host
- *   dir     the folder the saves live in
- *   notify  called after every change, so other open pages can refresh
+ * @param {{ dir: string, notify?: () => void, now?: () => number, latestShot?: (() => ({ id: string, at: number, filedAt: number, file: string } | null)) | null }} host
+ *   dir         the folder the saves live in
+ *   notify      called after every change, so other open pages can refresh
+ *   latestShot  the newest screenshot the host has filed, when it files them (1.93.0)
  */
-export function createLepusApi({ dir, notify = () => {}, now = () => Date.now() } = {}) {
+export function createLepusApi({ dir, notify = () => {}, now = () => Date.now(), latestShot = null } = {}) {
   let sim = null;
   let real;                       // undefined until looked for; null when there is none
   const facts = newTrack();       // where the journal has the commander, whether or not a run has begun
   let dirty = false;
   let timer = null;
   let lastPing = 0;
+  // What has been said of your run at a landing, by id (1.96.0). Kept while the app runs and no longer: it is not in
+  // the save, so after the app is started again whatever is still waiting is said once more.
+  const saidAtLanding = new Set();
 
   const seed = (o = {}) => (Number.isFinite(Number(o.seed)) && Number(o.seed) > 0 ? Number(o.seed) : (now() % 2147483646) + 1);
   const fresh = (o = {}) => newRun({ seed: seed(o), mode: 'sim', leadFaction: String(o.leadFaction || '').trim() || 'Your aligned faction', station: o.station });
@@ -270,6 +287,7 @@ export function createLepusApi({ dir, notify = () => {}, now = () => Date.now() 
       const startedAt = new Date(Math.floor(now() / 1000) * 1000).toISOString().replace('.000Z', 'Z');
       const s = newRun({ seed: seed(), mode: 'real', leadFaction: f.name, startedAt });
       beginFeed(s, facts);
+      saidAtLanding.clear();
       commitReal(s);
       return {};
     }
@@ -279,6 +297,7 @@ export function createLepusApi({ dir, notify = () => {}, now = () => Date.now() 
       saveReal();                                             // what is waiting goes into the copy that is kept
       if (!shelveRun(dir, 'real')) return { error: 'The run could not be copied aside, so it has been left as it is.' };
       real = null;
+      saidAtLanding.clear();
       ping();
       return {};
     }
@@ -340,6 +359,28 @@ export function createLepusApi({ dir, notify = () => {}, now = () => Date.now() 
 
   /** Write what is waiting. */
   function flush() { if (dirty) saveReal(); }
+
+  /**
+   * A word at a landing (1.96.0): what the host's co-pilot may say of your run now that the commander has docked.
+   * Ready-made words (landing.js), or null when nothing is waiting that has not been said. Call it after journal()
+   * has been given the dock.
+   *
+   * `spoken()` is for the host to call once the sentence has really been said. Until then nothing counts as said, and
+   * the same things are offered again at the next landing.
+   * @returns {{ line: string, spoken: () => void } | null}
+   */
+  function landing() {
+    const r = getReal();
+    if (!r) return null;
+    let out = null;
+    try {
+      const current = landingIds(r);
+      for (const id of saidAtLanding) if (!current.has(id)) saidAtLanding.delete(id);   // gone or changed: said afresh if it comes back
+      out = landingLine(r, saidAtLanding);
+    } catch (e) { console.error('[Lepus] landing line failed:', e && e.message); return null; }
+    if (!out) return null;
+    return { line: out.line, spoken: () => { for (const id of out.ids) saidAtLanding.add(id); } };
+  }
 
   /** The leaders' pictures in the lepus-art folder (1.81.0), by faction key, with when each was saved. */
   function pictures() {
@@ -410,6 +451,43 @@ export function createLepusApi({ dir, notify = () => {}, now = () => Date.now() 
     res.end('no picture');
   }
 
+  /** The host's newest screenshot, or null: when it files none, has none, or its answer is not one. */
+  function hostShot() {
+    if (typeof latestShot !== 'function') return null;
+    let s = null;
+    try { s = latestShot(); } catch { return null; }
+    if (!s || typeof s.id !== 'string' || !s.id || typeof s.file !== 'string' || !s.file) return null;
+    if (!Number.isFinite(Number(s.at)) || !Number.isFinite(Number(s.filedAt))) return null;
+    return s;
+  }
+
+  /**
+   * The commander's next F10, for a leader's picture (1.93.0). The page asks once to learn the host's time, then asks
+   * with ?since= that time until a screenshot filed after it turns up. One filed earlier is never handed over, nor one
+   * taken before the button was hit and only read later.
+   */
+  function shotAsk(res, url) {
+    const t = now();
+    if (typeof latestShot !== 'function') { send(res, 200, { ok: true, watch: false, now: t, shot: null }); return; }
+    const since = Number(url.searchParams.get('since'));
+    const s = Number.isFinite(since) && since > 0 ? hostShot() : null;
+    const next = s && Number(s.filedAt) > since && Number(s.at) > since - SHOT_SLACK_MS;
+    send(res, 200, { ok: true, watch: true, now: t, shot: next ? { id: s.id, at: Number(s.at) } : null });
+  }
+
+  /** That screenshot's picture. Only the host's newest can be asked for, by the id the host gave it. */
+  function shotImage(res, url) {
+    const none = () => { res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('no picture'); };
+    const s = hostShot();
+    const id = String(url.searchParams.get('id') || '');
+    const type = s ? SHOT_TYPES[path.extname(s.file).slice(1).toLowerCase()] : null;
+    if (!s || !id || id !== s.id || !type) { none(); return; }
+    let data;
+    try { data = fs.readFileSync(s.file); } catch { none(); return; }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.end(data);
+  }
+
   const send = (res, status, payload) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(payload));
@@ -433,6 +511,8 @@ export function createLepusApi({ dir, notify = () => {}, now = () => Date.now() 
     if (p === '/api/lepus/state' && req.method === 'GET') { answer(); return true; }
     if (p.startsWith('/api/lepus/art/') && req.method === 'GET') { sendArt(req, res, p.slice('/api/lepus/art/'.length)); return true; }
     if (p === '/api/lepus/portrait' && (req.method === 'POST' || req.method === 'DELETE')) { portrait(req, res, url); return true; }
+    if (p === '/api/lepus/shot' && req.method === 'GET') { shotAsk(res, url); return true; }
+    if (p === '/api/lepus/shot/image' && req.method === 'GET') { shotImage(res, url); return true; }
     if (req.method !== 'POST' || !['/api/lepus/preview', '/api/lepus/act', '/api/lepus/sim', '/api/lepus/real'].includes(p)) {
       send(res, 404, { ok: false, error: 'No such Bay 42a request.' });
       return true;
@@ -458,5 +538,5 @@ export function createLepusApi({ dir, notify = () => {}, now = () => Date.now() 
     return true;
   }
 
-  return { handle, journal, tick, prime, flush, peek: (which = 'sim') => (which === 'real' ? getReal() : getSim()) };
+  return { handle, journal, tick, prime, flush, landing, peek: (which = 'sim') => (which === 'real' ? getReal() : getSim()) };
 }

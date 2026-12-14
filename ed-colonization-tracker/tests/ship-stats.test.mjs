@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import fixture from './fixtures/loadouts-2026-10.json';
 import mamba from './fixtures/loadout-mamba-2026-11.json';
+import copperhead from './fixtures/ship-copperhead-2026-12.json';
 import { shipRecordFromLoadout, storedShipsFromEvent, craftFromLaunch, recordCraft, extractShipInventory } from '../server/journal/ships.js';
 import { speedAndBoost, jumpRanges, shieldStrength, craftFigures, massCurveMultiplier, engineeredThrusterCurve, moduleLabel } from '../src/lib/shipStats';
 import { hullFor, thrusterCurve, FSDS } from '../src/data/ships';
@@ -217,5 +218,21 @@ describe('against the shipyard and outfitting screens (user screenshots, 2026-11
     const j = jumpRanges(r);
     expect(j.unladen).toBeCloseTo(22.32, 1);
     expect(j.laden).toBeCloseTo(20.01, 1); // a full tank and a full hold, as the screen means it
+  });
+
+  it('Copperhead #53 (screen of 2026-12-13): 438 / 650, 465 MJ, 34.12 unladen, 22.78 laden — 6A Dirty G5 thrusters, a 6A reinforced generator and no booster, on figures back-solved from that screen', () => {
+    expect(hullFor('mediumsmuggler01')).toMatchObject({ name: 'Copperhead', padClass: 2, speed: 270, boost: 400, hullMass: 280, baseShields: 220, source: 'in-game' });
+    const r = copperhead.record; // the app's own record of the ship (shipRecordFromLoadout made it from the journal's Loadout)
+    expect(r).toMatchObject({ type: 'mediumsmuggler01', shipId: 53, cargoCapacity: 240, fuelMain: 32 });
+    expect(moduleLabel(r.thrusters)).toBe('6A Dirty G5');
+    const sb = speedAndBoost(r, 0);
+    expect(Math.abs(sb.speed - 438)).toBeLessThan(1);
+    expect(Math.abs(sb.boost - 650)).toBeLessThan(1);  // the commander reads 649 in the cockpit; the model gives 649.6
+    const sh = shieldStrength(r);
+    expect(sh.boosters).toBe(0);
+    expect(Math.abs(sh.mj - 465)).toBeLessThan(1);
+    const j = jumpRanges(r);
+    expect(j.unladen).toBeCloseTo(34.12, 1);
+    expect(j.laden).toBeCloseTo(22.78, 1);
   });
 });

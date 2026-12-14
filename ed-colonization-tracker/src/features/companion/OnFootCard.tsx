@@ -1,15 +1,17 @@
 import { Link } from 'react-router-dom';
-import { listed, placeOf, useLiveWalk, useOnFoot } from '@/features/onfoot/useOnFoot';
+import { placeOf, useLiveWalk, useOnFoot, type Tally } from '@/features/onfoot/useOnFoot';
 import { TargetPicker } from '@/features/onfoot/TargetPicker';
 import { KeyCodes, WalkMap } from '@/features/onfoot/WalkMap';
+
+const sum = (items: Tally[]): number => items.reduce((n, t) => n + t.count, 0);
 
 /**
  * 🥾 On foot — the 2nd Screen's view of on-foot work: what the active target still needs and where it turns up,
  * and the counters for the visit in progress. Hidden until there is a target with something missing, or the
- * commander is on the ground.
+ * commander is on the ground. While on the ground it reads mission, map, key codes (1.94.0).
  */
 export function OnFootCard() {
-  const { data, setTarget } = useOnFoot();
+  const { data, setTarget, markLocker } = useOnFoot();
   // The live map (1.90.0): asked for only while on the ground after a landing.
   const live = useLiveWalk(!!data && !!data.now && data.now.kind === 'landed');
   if (!data) return null;
@@ -36,13 +38,14 @@ export function OnFootCard() {
           <div className="text-foreground tabular-nums">
             {now.kills.bounty} bounty {now.kills.bounty === 1 ? 'kill' : 'kills'}
             {met && met.atLeastKills != null && met.atLeastKills > now.kills.bounty ? ` (at least ${met.atLeastKills} in all)` : ''}
-            {now.pickedUp.length > 0 && ` · picked up ${listed(now.pickedUp)}`}
-            {now.received.length > 0 && ` · downloaded ${listed(now.received)}`}
+            {/* Counts only (1.94.0): the lists are on the On Foot page; here they pushed the map and the codes down. */}
+            {now.pickedUp.length > 0 && ` · ${sum(now.pickedUp)} picked up`}
+            {now.received.length > 0 && ` · ${sum(now.received)} downloaded`}
           </div>
         </div>
       )}
-      {now && data.codes && <KeyCodes codes={data.codes} compact />}
-      {now && live && <div className="mb-2"><WalkMap detail={live} here={live.here} earlier={live.earlier} compact /></div>}
+      {now && live && <div className="mb-2"><WalkMap detail={live} here={live.here} earlier={live.earlier} codes={data.codes ?? null} follow compact /></div>}
+      {now && data.codes && <div className="mb-2"><KeyCodes codes={data.codes} onMark={markLocker} compact /></div>}
 
       {data.list && missing.length > 0 && (
         <div className="space-y-1">

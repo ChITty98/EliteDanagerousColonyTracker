@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { sseSubscribe } from '@/services/sseBus';
+import { briefingWords, type DaylightEstimate } from './daylightWords';
 
 /**
  * 🛬 Arrival briefing (1.64.0) — what matters at the station the commander is coming in to, in the ship
@@ -42,6 +43,8 @@ export interface ArrivalBriefing {
   wanted: { key: string; name: string; pays: number; demand: number; from: TradeEnd; perT: number; load: number | null; perLoad: number | null; flown: Flown | null }[];
   proven: { key: string; name: string; to: TradeEnd; perT: number; tonnes: number; days: number; lastAt: string }[];
   market: { at: string; source: 'you' | 'eddn' } | null;
+  /** Light or dark at a surface place (1.95.0); null anywhere the journal gives no position for. */
+  daylight?: (DaylightEstimate & { body: string }) | null;
 }
 
 function apiUrl(path: string): string {
@@ -576,6 +579,8 @@ export function ArrivalBriefingCard({ briefing: b, dockSummary }: { briefing: Ar
     : o.via === 'stake' ? `as of the system reading${o.readingAt ? `, ${ago(o.readingAt, now)}` : ''}` : '';
   // The owner's state already says "War"; with the war line under it the word would be there twice.
   const states = o && b.war ? o.states.split(' · ').filter((x) => !/^(war|civil ?war|election)$/i.test(x)).join(' · ') : o ? o.states : '';
+  // Light or dark at the pad: what every way the light could move there agrees on, else what was last marked there.
+  const light = b.daylight ? briefingWords(b.daylight, now) : null;
 
   return (
     <div className={`mb-4 rounded-lg border px-4 py-3 ${FRAME[b.stage]}`}>
@@ -602,6 +607,11 @@ export function ArrivalBriefingCard({ briefing: b, dockSummary }: { briefing: Ar
           <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
             <span>{b.station.system}</span>
             {b.landing.gravity != null ? <span className="tabular-nums">{b.landing.gravity} g{body ? ` on ${body}` : ''}</span> : null}
+            {light && b.daylight ? (
+              <span className={b.daylight.state === 'light' ? 'text-amber-200' : b.daylight.state === 'dark' ? 'text-indigo-200' : undefined}>
+                {b.daylight.state === 'light' ? '\u2600 ' : b.daylight.state === 'dark' ? '\u{1F319} ' : ''}{light}
+              </span>
+            ) : null}
             <span className="tabular-nums">
               {shipName}{!b.ship.holdKnown ? ' · hold not on file' : b.ship.hold > 0 ? ` · ${n0(b.ship.hold)} t hold, ${n0(b.ship.free)} t free` : ' · no cargo racks'}
             </span>

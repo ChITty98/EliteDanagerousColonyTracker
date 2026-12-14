@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useHost } from './host';
 import { BTN, BTN_QUIET } from './ui';
 
@@ -29,10 +29,18 @@ export function Face({ src, name, size = 36, title }: { src: string | null; name
 
 const VIEW = 220;   // the square the picture is framed in, on the page
 const OUT = 256;    // the square that is saved
+const ASK_MS = 2000; // how often the page asks for the commander's next F10 while it waits for one
+
+/** What the host says about the game's screenshots (1.93.0): whether it files them, its time, and the next one. */
+interface ShotAnswer { watch?: boolean; now?: number; shot?: { id: string; at: number } | null }
 
 /**
  * A leader's picture (1.81.0): open a screenshot, drag and zoom it until the face sits in the square, and save. The
  * page crops it to a small square PNG and sends only that. Nothing is kept in the browser.
+ *
+ * Since 1.93.0 the screenshot can also be the commander's next F10: "Use my next F10" waits for the host to file one
+ * taken after the button was hit and opens it in the square, with no file to look for. A host that files no
+ * screenshots is not offered it.
  */
 export function PortraitPicker({ faction, has, onClose }: { faction: string; has: boolean; onClose: () => void }) {
   const host = useHost();
@@ -42,6 +50,8 @@ export function PortraitPicker({ faction, has, onClose }: { faction: string; has
   const [at, setAt] = useState({ x: 0, y: 0 });   // the picture's top-left corner within the square
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [canWatch, setCanWatch] = useState(false); // the host files the game's screenshots and can hand one over
+  const [waiting, setWaiting] = useState(false);   // for the commander's next F10
   const drag = useRef<{ x: number; y: number; ax: number; ay: number } | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
 
@@ -51,7 +61,7 @@ export function PortraitPicker({ faction, has, onClose }: { faction: string; has
   const h = img ? img.naturalHeight * scale : 0;
   const keep = (x: number, y: number, ww = w, hh = h) => ({ x: Math.min(0, Math.max(VIEW - ww, x)), y: Math.min(0, Math.max(VIEW - hh, y)) });
 
-  const open = (file: File | undefined) => {
+  const open = useCallback((file: Blob | undefined) => {
     setError(null);
     if (!file) return;
     if (!file.type.startsWith('image/')) { setError('That is not a picture.'); return; }
@@ -66,7 +76,47 @@ export function PortraitPicker({ faction, has, onClose }: { faction: string; has
     };
     im.onerror = () => { URL.revokeObjectURL(url); setError('That picture could not be opened.'); };
     im.src = url;
-  };
+  }, []);
+
+  // Does the host file the game's screenshots? Asked once, when the panel opens.
+  useEffect(() => {
+    if (!host) return;
+    let gone = false;
+    fetch(host.apiUrl('/api/lepus/shot'))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: ShotAnswer | null) => { if (!gone) setCanWatch(!!(d && d.watch)); })
+      .catch(() => { /* an older host: no button */ });
+    return () => { gone = true; };
+  }, [host]);
+
+  // Waiting for the next F10: the first answer gives the host's time, and every answer after it is asked for a
+  // screenshot filed since then. When one turns up, it is opened in the square like any picture.
+  useEffect(() => {
+    if (!waiting || !host) return;
+    let gone = false;
+    let busy = false;
+    let since: number | null = null;
+    const ask = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const r = await fetch(host.apiUrl(since == null ? '/api/lepus/shot' : `/api/lepus/shot?since=${since}`));
+        const d = (r.ok ? await r.json() : null) as ShotAnswer | null;
+        if (gone || !d) return;
+        if (since == null) { if (typeof d.now === 'number') since = d.now; return; }
+        if (!d.shot) return;
+        const pic = await fetch(host.apiUrl(`/api/lepus/shot/image?id=${encodeURIComponent(d.shot.id)}`));
+        if (!pic.ok) return;   // a newer one landed in between: the next ask names it
+        const blob = await pic.blob();
+        if (gone) return;
+        setWaiting(false);
+        open(blob);
+      } catch { /* asked again in a moment */ } finally { busy = false; }
+    };
+    void ask();
+    const timer = window.setInterval(() => { void ask(); }, ASK_MS);
+    return () => { gone = true; window.clearInterval(timer); };
+  }, [waiting, host, open]);
 
   /** Zoom about the middle of the square. */
   const zoomTo = (z: number) => {
@@ -125,6 +175,7 @@ export function PortraitPicker({ faction, has, onClose }: { faction: string; has
       <p className="text-xs text-muted-foreground mb-2 max-w-xl">
         A picture of {faction}&rsquo;s leader: open a screenshot (a station it runs shows its leader on the services
         screen), drag and zoom until the face sits in the circle, and save.
+        {canWatch && ' Or hit Use my next F10 and take the screenshot in the game: it opens here by itself.'}
       </p>
       <div className="flex flex-wrap items-start gap-3">
         <div
@@ -138,10 +189,21 @@ export function PortraitPicker({ faction, has, onClose }: { faction: string; has
           <span className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-white/70" />
         </div>
         <div className="space-y-2 text-xs">
-          <label className={`${BTN_QUIET} inline-block cursor-pointer`}>
-            {img ? 'Open another picture' : 'Open a picture'}
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => open(e.target.files?.[0])} />
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`${BTN_QUIET} inline-block cursor-pointer`}>
+              {img ? 'Open another picture' : 'Open a picture'}
+              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { setWaiting(false); open(e.target.files?.[0]); }} />
+            </label>
+            {canWatch && !waiting && (
+              <button type="button" className={BTN_QUIET} onClick={() => { setError(null); setWaiting(true); }}>Use my next F10</button>
+            )}
+          </div>
+          {waiting && (
+            <div className="flex flex-wrap items-center gap-2 text-muted-foreground" role="status">
+              <span>Waiting for your next F10&hellip;</span>
+              <button type="button" className={BTN_QUIET} onClick={() => setWaiting(false)}>Stop waiting</button>
+            </div>
+          )}
           {img && (
             <label className="flex items-center gap-2 text-muted-foreground">
               Zoom

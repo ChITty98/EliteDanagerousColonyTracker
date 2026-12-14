@@ -54,6 +54,7 @@ import { ingestApproachEvents } from './approach.js';
 import { ingestTradeBatch } from './tradeLedger.js';
 import { ingestArrivalEvents } from './arrival.js';
 import { ingestOnFootBatch } from './onFoot.js';
+import { ingestDaylightBatch } from './daylight.js';
 import {
   isFleetCarrier,
   isFleetCarrierCallsign,
@@ -258,6 +259,8 @@ export function processNewEvents(parsed, deps) {
   // On-foot work (1.66.0) takes every batch too: a visit made with the exe closed still happened. It is the module
   // that keeps a catch-up batch off the overlay and out of the backpack count.
   try { ingestOnFootBatch(parsed); } catch (e) { console.error('[OnFoot] event error:', e && e.message); }
+  // Light or dark (1.95.0) takes every batch too: a body scanned or a place approached with the exe closed still was.
+  try { ingestDaylightBatch(parsed); } catch (e) { console.error('[Daylight] event error:', e && e.message); }
   // The add-on game's real run (1.69.0) is handed every raw line too, a catch-up batch included: a dock made or a
   // mission completed with the exe closed still happened. It keeps its own save and reads nothing of the state above.
   try { if (deps.lepusFeed) deps.lepusFeed(parsed.allEvents || []); } catch (e) { console.error('[Lepus] journal error:', e && e.message); }

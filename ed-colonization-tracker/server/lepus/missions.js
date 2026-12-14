@@ -74,16 +74,27 @@ const toSettle = (s) => openScores(s).filter((x) => !inHand(s, 'revenge', x.id))
 const longestHeld = (s) => s.agents.filter((a) => a.status === 'held' && !inHand(s, 'breakout', a.id)).sort((a, b) => a.held.day - b.held.day)[0] || null;
 const coverupDue = (s) => !inHand(s, 'coverup') && (s.bay.exposure >= R.EXPOSURE.coverupAt || s.agents.some((a) => a.heat >= R.HEAT.coverupAt));
 
-/** One offer of a kind: its risk, and its level around the roster's in the job's own skill. */
-function drawOffer(s, kind, held) {
+/**
+ * A young organization (1.96.0): one that has sent fewer teams than R.BOARD.youngUntil. The board offers it nothing
+ * at high risk. A score to settle is high risk whoever it is offered to: that is its own rule (1.76.0).
+ */
+export const youngTeam = (s) => ((s.stats && s.stats.missionsSent) || 0) < R.BOARD.youngUntil;
+
+/**
+ * One offer of a kind: its risk, and its level around the roster's in the job's own skill. `first` marks the board's
+ * first job, which is the aligned faction's while it gives the organization work (1.96.0).
+ */
+function drawOffer(s, kind, held, first = false) {
   const what = R.MISSIONS[kind].name.toLowerCase();
-  const risk = rollPick(s, R.RISKS, R.RISKS.map((k) => R.RISK_WEIGHT[k]), `board: risk of the ${what}`);
+  // For a young organization the draw is between low and medium, in the proportion the two always had.
+  const risks = youngTeam(s) ? R.RISKS.filter((k) => k !== 'high') : R.RISKS;
+  const risk = rollPick(s, risks, risks.map((k) => R.RISK_WEIGHT[k]), `board: risk of the ${what}`);
   // The level follows the roster in the job's own skill (1.83.0), a few ranks either way: now and then work well
   // beneath the team, now and then well beyond it.
   const shift = rollPick(s, R.LEVEL.spread, R.LEVEL.weight, `board: level of the ${what} against the roster`, (d) => (d > 0 ? `+${d}` : String(d)));
   const offer = { kind, risk, seconds: R.MISSION_SECONDS[risk], level: clamp(skillLevel(s, R.MISSIONS[kind].main) + shift, 0, R.TOP_RANK) };
   // Who it is for, and who it is against (1.80.0): factions of the bay's system, as the journal last read them.
-  if (!R.MISSIONS[kind].special) sidesFor(s, offer, what);
+  if (!R.MISSIONS[kind].special) sidesFor(s, offer, what, first);
   if (kind === 'breakout') offer.target = held.id;
   // The crew that killed one of yours (1.76.0): always high risk, at the level of the job they did it on.
   if (kind === 'revenge') {
@@ -98,13 +109,24 @@ function drawOffer(s, kind, held) {
 /**
  * The board's people (1.80.0): a faction of the bay's system that still gives the organization work, and, for every
  * kind but smuggling, another faction there that the work is against. Nothing, when the journal has not read the system.
+ *
+ * The aligned faction's work comes first (1.96.0). While it gives the organization work, the board's first job is its
+ * own, with no draw; and every job after that is drawn with the aligned faction weighted to R.BOARD.leadShare of the
+ * draws (a half: as often as every other faction there together). Before, every faction was as likely as the next.
  */
-function sidesFor(s, offer, what) {
+function sidesFor(s, offer, what, first = false) {
   const names = localNames(s);
   if (names.length < 2) return;
   const givers = names.filter((n) => givesWork(s, n));
   if (!givers.length) return;
-  offer.giver = rollPick(s, givers, givers.map(() => 1), `board: who the ${what} is for`);
+  const lead = givers.find((n) => isLead(s, n)) || null;
+  if (first && lead) offer.giver = lead;
+  else {
+    const others = givers.length - (lead ? 1 : 0);
+    const share = R.BOARD.leadShare;
+    const leadWeight = lead && others > 0 && share > 0 && share < 1 ? (share * others) / (1 - share) : 1;
+    offer.giver = rollPick(s, givers, givers.map((n) => (n === lead ? leadWeight : 1)), `board: who the ${what} is for`);
+  }
   if (offer.kind === 'smuggling') return;
   const targets = names.filter((n) => n !== offer.giver);
   offer.against = rollPick(s, targets, targets.map(() => 1), `board: who the ${what} is against`);
@@ -172,7 +194,7 @@ export function offerBoard(s) {
     kinds.push(rollPick(s, rest, rest.map(() => 1), 'board: mission', name));
   }
   kinds.push(...specials);
-  s.board = { drawnAtDock: s.dock.seq, offers: kinds.map((kind) => drawOffer(s, kind, held)) };
+  s.board = { drawnAtDock: s.dock.seq, offers: kinds.map((kind, i) => drawOffer(s, kind, held, i === 0)) };
 }
 
 /** The offer a team is being put together for: the one named, or the first on the board. */

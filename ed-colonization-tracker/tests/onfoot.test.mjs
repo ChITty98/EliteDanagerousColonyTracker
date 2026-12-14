@@ -232,14 +232,16 @@ describe('lifetime figures and where things were found', () => {
     expect(f.encryptedmemorychip[0].place).toBe('Fixture Forge');
     expect(pickupList('maverick_suit_grade_3_4', { locker: {}, backpack: {} }, f).rows.find((r) => r.name === 'manufacturinginstructions').foundAt[0].place).toBe('Fixture Forge');
   });
-  it('puts a mark on the track for each kill, pickup and download, by time', () => {
+  it('puts a mark on the track for each kill and download, by time, and none for a pickup', () => {
     const v = played().state.visits[0];
     const points = [{ at: T('04:59:00'), lat: 59.97, lon: -29.13 }, { at: T('05:09:00'), lat: 59.971, lon: -29.131 }, { at: T('05:27:00'), lat: 59.972, lon: -29.132 }];
     const m = marksFor(v, points);
     expect(m.filter((x) => x.kind === 'kill')).toHaveLength(8);
     expect(m.find((x) => x.kind === 'landing')).toMatchObject({ lat: 59.9733, lon: -29.1359 });
     expect(m.find((x) => x.kind === 'settlement')).toMatchObject({ label: 'Fixture Forge', lat: 59.969 });
-    expect(m.find((x) => x.kind === 'pickup' && x.label === 'Encrypted Memory Chip')).toMatchObject({ lat: 59.971, lon: -29.131, offBy: 1 });
+    // 1.94.0: 68 pickup marks on one walk sat on 24 track points, up to four minutes from the place. Not marked.
+    expect(v.pickups.length).toBeGreaterThan(0);
+    expect(m.some((x) => x.kind === 'pickup')).toBe(false);
     expect(m.find((x) => x.kind === 'download')).toMatchObject({ lat: 59.971 });
     expect(marksFor(v, []).map((x) => x.kind)).toEqual(['landing', 'settlement']); // no track: only the two fixed points
   });

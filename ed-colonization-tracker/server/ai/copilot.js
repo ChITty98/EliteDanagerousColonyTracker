@@ -19,9 +19,10 @@ import { rememberLine, linesFor, factsSaid, nearCopyOf } from './copilotRepeats.
 import { detectTarsLore } from './copilotTars.js';
 import { detectMiningBeat } from './copilotMining.js';
 import { detectSurfaceBeat, setSurfaceKick } from './copilotSurface.js';
-import { nextCombatState } from './copilotMute.js';
+import { nextCombatState, nextFootFightAt, footFightHolds } from './copilotMute.js';
 import { parseJournalLines } from '../journal/parser.js';
 import { detectRadarBeat } from './copilotRadar.js';
+import { detectLepusBeat, setLepusKick } from './copilotLepus.js';
 import { fetchGalNet, getLatestNews } from './copilotNews.js';
 import { arbitrate, recordSpoken } from './copilotArbiter.js';
 import { detectAffinityBeat } from './copilotAffinity.js';
@@ -64,6 +65,11 @@ let _inGameLogged = null;
 // Combat gate — the commander's rule: not a word while they are fighting. Music → Combat_* raises
 // it, the next non-combat track clears it (copilotMute.js). Awareness still ingests; only speech holds.
 let inCombat = false;
+// The same rule on foot (1.93.1), where no combat music is on file to go by: being shot at, or a kill, holds every
+// line for two minutes (copilotMute.js). `footFightAt` is the game's own time on the latest such line.
+let footFightAt = 0;
+let _footHeldLogged = false;
+let _footIdleLogged = false;
 let lastDeps = null; // the deps of the latest tick, so a timer-born surface beat can tick the co-pilot itself
 export function setInGame(v, why) {
   inGame = !!v;
@@ -74,7 +80,13 @@ export function setInGame(v, why) {
 }
 
 /** May the co-pilot speak right now? In the game and not fighting — the gates every line obeys. */
-export function copilotCanSpeak() { return inGame && !inCombat; }
+export function copilotCanSpeak() { return inGame && !inCombat && !footFightHolds(footFightAt, awayState().afoot); }
+
+/** What the on-foot log says right now, through the server's hook: null aboard, undefined when there is no hook. */
+function footNowOf(deps) {
+  if (!deps || typeof deps.footNow !== 'function') return undefined;
+  try { return deps.footNow() || null; } catch { return undefined; }
+}
 
 /** A line spoken outside the tick (a screenshot remark) joins the anti-repeat memory and the spacing. */
 export function noteExternalLine(line) {
@@ -90,12 +102,15 @@ export function noteExternalLine(line) {
 // bug. So the bridge asks for one synthetic tick: a batch with a single CopilotKick event, run
 // through the real parser (every typed array exists), recent by construction, and flagged so it
 // can never produce idle filler — it exists to drain the surface queue and nothing else.
-setSurfaceKick((kind) => {
+function kickTick(kind) {
   if (!lastDeps) return;
   const parsed = parseJournalLines([JSON.stringify({ timestamp: new Date().toISOString(), event: 'CopilotKick', kind })]);
   parsed.kick = true;
   runCopilot(parsed, lastDeps.readState(), lastDeps).catch((e) => console.error('[Copilot] kick:', e && e.message));
-});
+}
+setSurfaceKick(kickTick);
+// The add-on game's word at a landing (1.96.0) is due a few seconds after the dock, with no journal line to bring it.
+setLepusKick(kickTick);
 
 /**
  * React to this tick's events (or fill the quiet) in character. Fire-and-forget.
@@ -123,7 +138,9 @@ export async function runCopilot(parsed, state, deps) {
   // Away-team state: is the commander out in the Nomad / on foot? The big ship (with
   // the co-pilot aboard) follows the deployed vehicle, so every line while away must
   // read as 'I'm up here watching you down there'. See copilotAway.js.
-  try { awayProcess(parsed, state); } catch (e) { console.error('[Copilot] away state:', e && e.message); }
+  // The on-foot log has the last word on "on foot" (1.93.1): the server feeds it this same batch before this runs.
+  try { awayProcess(parsed, state, footNowOf(deps || lastDeps)); } catch (e) { console.error('[Copilot] away state:', e && e.message); }
+  const afoot = awayState().afoot;
   onSessionAndPresence(parsed, state); // track own-presence + kick the session-start colony-watch snapshot
   onDock(parsed, state);               // kick the post-dock area ping (both write results read by their detectors)
 
@@ -138,11 +155,17 @@ export async function runCopilot(parsed, state, deps) {
       inCombat = combat;
       console.log('[Copilot] ' + (combat ? 'combat music (' + e.MusicTrack + ') — every line held until it ends' : 'combat over — lines resume'));
     }
+    footFightAt = nextFootFightAt(footFightAt, e, afoot);
+  }
+  const footFight = footFightHolds(footFightAt, afoot);
+  if (footFight !== _footHeldLogged) {
+    _footHeldLogged = footFight;
+    console.log('[Copilot] ' + (footFight ? 'a fight on foot — every line held until two minutes pass with no shot at you and no kill, or you are back aboard' : 'the fight on foot is over — lines resume'));
   }
   // No commander in the seat → no beats of any kind. Awareness above stays current regardless.
   if (!inGame) return;
   // In a fight → not a word. The commander's rule; nothing outranks it, interrupts included.
-  if (inCombat) return;
+  if (inCombat || footFight) return;
 
   if (inFlight) return;
 
@@ -193,6 +216,10 @@ export async function runCopilot(parsed, state, deps) {
   if (surfaceBeat) candidates.push({ beat: surfaceBeat, ev: null, synthetic: true, place: placeFor(state, null) });
   const radarBeat = detectRadarBeat(); // rival builds / fresh site leads / frontier quiet
   if (radarBeat) candidates.push({ beat: radarBeat, ev: null, synthetic: true, place: placeFor(state, null) });
+  // Dark Lepus's word at a landing (1.96.0): a ready-made sentence the server handed over at the dock. No place: it is
+  // not a remark about the station, so the "we just spoke of this place" penalty from the docking line is not its own.
+  const lepusBeat = detectLepusBeat();
+  if (lepusBeat) candidates.push({ beat: lepusBeat, ev: null, synthetic: true, place: null });
   const atmo = detectAtmo(parsed);
   if (atmo) candidates.push({ beat: atmo, ev: null, synthetic: true, place: placeFor(state, null) });
   const crew = detectCrew(parsed, state);
@@ -215,7 +242,7 @@ export async function runCopilot(parsed, state, deps) {
   if (dockFlavor) candidates.push({ beat: dockFlavor, ev: null, synthetic: true, place: placeFor(state, null) });
   const arrival = detectArrival(parsed, state);
   if (arrival) candidates.push({ beat: arrival, ev: null, synthetic: true, place: placeFor(state, null) });
-  const damageSeverity = detectDamageSeverity(parsed, state);
+  const damageSeverity = detectDamageSeverity(parsed, state, { afoot }); // on foot, shots at the commander are not the hull's
   if (damageSeverity) candidates.push({ beat: damageSeverity, ev: null, synthetic: true, place: placeFor(state, null) });
   const paceNudge = detectPaceNudge(parsed, state);
   if (paceNudge) candidates.push({ beat: paceNudge, ev: null, synthetic: true, place: placeFor(state, null) });
@@ -260,7 +287,14 @@ export async function runCopilot(parsed, state, deps) {
   // Idle is a low-priority candidate — the arbiter only lets it win during a
   // genuine lull (staleness lifts it over the decaying threshold). Capped so it
   // doesn't chatter into the void while you're AFK.
-  if (idleStreak < maxIdleStreak && !parsed.kick) {
+  // Not on foot (1.93.1): the idle pools are written for the two of them in the cockpit ("Your throttle choice is
+  // conservative", "You have been on this heading for a while") and nine were spoken into one walk. Out of the ship
+  // the co-pilot keeps quiet unless something real happens.
+  if (afoot !== _footIdleLogged) {
+    _footIdleLogged = afoot;
+    console.log('[Copilot] ' + (afoot ? 'commander on foot — no idle chatter until they are back aboard' : 'commander back aboard — idle chatter resumes'));
+  }
+  if (idleStreak < maxIdleStreak && !parsed.kick && !afoot) {
     const idle = peekIdle();
     candidates.push({ beat: { key: idle.key, priority: 16, interrupt: false, mood: idle.mood, _idle: true, intent: idle.intent, model: idle.model }, ev: null, place: null });
   }
@@ -332,7 +366,12 @@ export async function runCopilot(parsed, state, deps) {
   _idleQuietLogged = false;
   // A beat carrying a ready-made literal line (e.g. Colony Watch's "all quiet" lines) — broadcast it
   // as-is, instant and free. No canned pool, no live generation.
-  if (beat.line) { emitLiteral(settings, deps, beat); return; }
+  if (beat.line) {
+    emitLiteral(settings, deps, beat);
+    // A line that waits its turn (the add-on game's, 1.96.0) is told it has been said, and only then stops being offered.
+    if (typeof beat.onSpoken === 'function') { try { beat.onSpoken(); } catch (e) { console.error('[Copilot] onSpoken:', e && e.message); } }
+    return;
+  }
   // Nothing new for its facts — the free canned line, never a paid one (1.62.0).
   if (beat.cannedOnly) { emitCanned(settings, deps, beat, Object.assign(buildCannedContext(state, winner.ev), beat.inputs || {})); return; }
   if (isCannedScenario(beat.key)) {
@@ -459,7 +498,7 @@ function captureTrigger(winner, state) {
   } else if (winner && winner.beat && winner.beat._idle) t = 'idle-timer';
   else t = winner && winner.synthetic ? `synthetic:${winner.beat.key}` : 'event';
   const s = state || {};
-  const tags = [(s.currentDock && s.currentDock.stationName) ? 'docked' : '', isHaulSessionActive(s) ? 'mid-haul' : ''].filter(Boolean);
+  const tags = [(s.currentDock && s.currentDock.stationName) ? 'docked' : '', awayState().afoot ? 'on-foot' : '', isHaulSessionActive(s) ? 'mid-haul' : ''].filter(Boolean);
   return tags.length ? `${t} | ${tags.join(' ')}` : t;
 }
 

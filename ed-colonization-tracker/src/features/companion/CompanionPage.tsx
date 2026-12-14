@@ -5,6 +5,7 @@ import { sseSubscribe, sseBusStatus } from '@/services/sseBus';
 import { SightingCard } from './SightingCard';
 import { ChecklistCard } from './ChecklistCard';
 import { OnFootCard } from './OnFootCard';
+import { DaylightCard } from './DaylightCard';
 import { DomainTasksCard } from './DomainTasksCard';
 import { ArrivalBriefingCard, useArrivalBriefing } from './ArrivalBriefingCard';
 import {
@@ -707,6 +708,9 @@ export function CompanionPage() {
       </div>
       </aside>
       <div className="lg:order-1 min-w-0">
+      {/* Light or dark — two buttons whenever the game gives a position on a body, and what the marks say */}
+      <DaylightCard />
+
       {/* On foot — what the active target still needs, and the visit in progress */}
       <OnFootCard />
 

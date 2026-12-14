@@ -31,6 +31,7 @@ import { createLepusApi } from './server/lepus/api.js';
 import { initCopilotOpinions, backfillDockDenials, onOpinionRated } from './server/ai/copilotOpinions.js';
 import { startTickPoll, getTickInfo, getGalaxyTick, initTickLog, getTickHistory } from './server/journal/tick.js';
 import { runOnDemand, runNews, copilotCanSpeak, noteExternalLine } from './server/ai/copilot.js';
+import { offerLepusLine, cancelLepusLine } from './server/ai/copilotLepus.js';
 import { readScreenshot, readTerminalShot, shotReadFor, footSettlementOf, noteShotTaken, isDepositShot } from './server/ai/copilotShots.js';
 import { mergeGalleryMeta, removeGalleryEntry } from './server/journal/galleryMerge.js';
 import {
@@ -38,7 +39,7 @@ import {
   removedShotRecord, wasRemoved, pictureKeyForShot, fileShotsForRoll,
 } from './server/journal/shotFiling.js';
 import { buildArrivalBriefing } from './server/journal/arrivalBriefing.js';
-import { initArrival, currentBriefing, flushArrival } from './server/journal/arrival.js';
+import { initArrival, currentBriefing, flushArrival, refreshArrivalSoon } from './server/journal/arrival.js';
 import { rebuildTradeLedger, feedFor, pendingFor, provenRoutes, dockedPadNeeds } from './server/journal/tradeLedger.js';
 import { initLiveMarkets, getLiveMarkets, getLiveDocks, flushLiveMarkets } from './server/radar/liveMarkets.js';
 import { startNewsRefresh } from './server/ai/copilotNews.js';
@@ -107,8 +108,9 @@ import { initApproach, getApproachTargets, getApproachRuns, getLiveApproach } fr
 // On-foot work (1.66.0): the pickup list and the log of every time on the ground. The walked track is the surface tracker's.
 import { initOnFoot, rebuildOnFoot, onFootSnapshot, onFootVisit, onFootLive, touchOnFoot, setOnFootTarget, backpackCount } from './server/journal/onFoot.js';
 import { initFootHealth, setFootHealthSettings, runFootHealthTest, stopFootHealth } from './server/journal/footHealth.js';
-import { trackBetween, liveBodyRadius, livePosition } from './server/journal/surfaceMining.js';
-import { initTerminals, noteTerminal, terminalsAt, overlayMessagesFor } from './server/journal/terminals.js';
+import { trackBetween, liveBodyRadius, livePosition, liveBodyFix } from './server/journal/surfaceMining.js';
+import { initDaylight, rebuildDaylight, daylightSnapshot, markDaylight, removeDaylightMark, daylightAt, daylightDiagnostics } from './server/journal/daylight.js';
+import { initTerminals, noteTerminal, terminalsAt, overlayMessagesFor, markLocker, clearLockerMarks } from './server/journal/terminals.js';
 // The nav lock names a body by BodyID only; this turns "Body": 14 into "1 a" for the hero band.
 import { resolveBodyNameById } from './server/journal/processors.js';
 import { getMiningSnapshot, commodityValueNow, rockValueNow, colonySystemsOf, setInHotspot, seedRingContext } from './server/journal/mining.js';
@@ -612,7 +614,10 @@ function recordGameScreenshot(ev, { replay = false } = {}) {
   if (match) {
     applyStatePatch({ sightings: { __upsert: { [match.id]: { ...match, autoShots: (match.autoShots || 0) + 1 } } } });
   }
-  recentGameShots.push({ ts, system, key, imageId: id, url, caption: basename });
+  // `live`: taken just now with the exe watching, not an old shot read at a catch-up. The add-on game asks for the
+  // newest such shot when the commander wants their next F10 as a leader's picture (1.93.0, latestLiveShot).
+  const filedAt = Date.now();
+  recentGameShots.push({ ts, system, key, imageId: id, url, caption: basename, filedAt, live: !replay && filedAt - ts <= 120000 });
   while (recentGameShots.length > 20) recentGameShots.shift();
   console.log(`[Sightings] F10 shot ${basename} → ${key}${match ? ' (attached to sighting)' : ''}`);
   broadcastEvent({ type: 'screenshot_saved', system, body: ev.Body || null, url, attached: !!match, roll: !match, timestamp: ev.timestamp });
@@ -707,6 +712,7 @@ function buildBriefingFor(target) {
     feed: feedFor(target.systemName),
     pending: pendingFor({ systemName: target.systemName, systemAddress: target.systemAddress ?? null, ticks, entry }),
     routes: provenRoutes(), dockedNeed: dockedPadNeeds(), coords: populatedCoords,
+    daylight: (() => { try { return daylightAt(target.marketId); } catch { return null; } })(),
   });
 }
 
@@ -715,10 +721,10 @@ function buildBriefingFor(target) {
  * overlay for a few seconds, and the on-foot cards are told to ask again. With "Read settlement terminals from F10
  * shots" switched off (1.92.0) nothing is kept or shown, whichever read found it.
  */
-function keepTerminal(terminal, settings) {
+function keepTerminal(terminal, settings, spot = null) {
   const s = settings || {};
   if (!terminal || s.terminalShots === false) return;
-  const room = noteTerminal(terminal);
+  const room = noteTerminal(spot ? { ...terminal, pos: spot } : terminal);
   if (!room) return;
   if (s.overlayEnabled !== false) { for (const m of overlayMessagesFor(room)) sendOverlayMessage(m); }
   touchOnFoot();
@@ -727,6 +733,29 @@ function keepTerminal(terminal, settings) {
 // Where the commander is on foot at a settlement right now, by the on-foot log. Null anywhere else.
 const footSettlementNow = () => { try { return footSettlementOf(onFootSnapshot().now); } catch { return null; } };
 
+/**
+ * Where the commander stands on foot at this moment (1.94.0): { lat, lon, body, radius }, or null in the ship, in the
+ * SRV or with no position. From the status file's position and flags, and nothing else of it.
+ */
+function footSpotNow() {
+  try {
+    const p = livePosition();
+    if (!p || !p.onFoot || p.lat == null || p.lon == null) return null;
+    return { lat: p.lat, lon: p.lon, body: p.body || null, radius: liveBodyRadius(p.body) };
+  } catch { return null; }
+}
+
+/**
+ * Where an F10 was pressed on foot: the shot's own position when the journal line carries one, else where the status
+ * file has the commander as that line is read. A terminal is read standing at it, so this is the terminal's spot.
+ */
+function shotSpot(ev) {
+  const here = footSpotNow();
+  if (!here) return null;
+  const own = ev && typeof ev.Latitude === 'number' && typeof ev.Longitude === 'number';
+  return { lat: own ? ev.Latitude : here.lat, lon: own ? ev.Longitude : here.lon, radius: here.radius };
+}
+
 function scheduleShotRead({ ev, src, basename, imageId }) {
   const settings = liveState().settings || {};
   // 'full' = the co-pilot reads the shot; 'terminal' (1.92.0) = it does not, and a shot taken on foot at a
@@ -734,6 +763,7 @@ function scheduleShotRead({ ev, src, basename, imageId }) {
   const foot = footSettlementNow(); // where the F10 was pressed; the read files the codes under it
   const read = shotReadFor(settings, { foot, inSrv: isInSrvNow() });
   if (!read) return;
+  const spot = foot ? shotSpot(ev) : null; // taken now, before the wait and the read: the commander walks on
   const at = Date.parse(ev && ev.timestamp);
   if (!Number.isFinite(at) || Date.now() - at > 120000) return; // an old shot being adopted — never read
   if (read === 'terminal') {
@@ -742,7 +772,7 @@ function scheduleShotRead({ ev, src, basename, imageId }) {
         if (!buf) return null;
         const st = liveState();
         return readTerminalShot({ ev, image: { mediaType: 'image/jpeg', data: buf.toString('base64') }, settings: st.settings || {}, foot })
-          .then((r) => { if (r && r.terminal) keepTerminal(r.terminal, st.settings); });
+          .then((r) => { if (r && r.terminal) keepTerminal(r.terminal, st.settings, spot); });
       }).catch((e) => console.error('[CopilotShots] terminal read failed:', e && e.message));
     }, SHOT_READ_DELAY_MS);
     return;
@@ -768,7 +798,7 @@ function scheduleShotRead({ ev, src, basename, imageId }) {
       }).then((r) => {
         if (!r) return;
         const now = new Date().toISOString();
-        keepTerminal(r.terminal, st.settings);
+        keepTerminal(r.terminal, st.settings, spot);
         updateGalleryEntry(imageId, {
           vision: { kind: r.kind, description: r.description, tags: r.tags, at: now, model: r.model, ...(r.silent ? { silent: r.silent } : {}), ...(r.fixes && r.fixes.length ? { fixed: r.fixes } : {}) },
           ...(r.line ? { copilotLine: { line: r.line, persona: r.persona, at: now } } : {}),
@@ -1342,10 +1372,52 @@ function serveStatic(res, reqPath) {
 // folder and a way to say "something changed", and all the server knows of it is the one handler line below.
 // Since 1.69.0 a real run is fed by the game: the watcher hands it every raw journal line (lepusFeed, in the
 // watcher's deps), broadcastEvent hands it the galaxy tick, and the newest journals are read back once at start.
+// And since 1.93.0 it may ask for the commander's newest F10, for a leader's picture (latestLiveShot).
+
+/**
+ * The newest F10 taken while the exe was watching, for the add-on game's "Use my next F10" (1.93.0): the gallery's
+ * own copy of it, the JPEG once that copy has been re-encoded. A BMP still waiting on its JPEG is held back for a few
+ * seconds (the older shot stands until then), so a page is handed about a megabyte, not thirty.
+ */
+const SHOT_JPEG_WAIT_MS = 8000;
+function latestLiveShot() {
+  for (let i = recentGameShots.length - 1; i >= 0; i--) {
+    const s = recentGameShots[i];
+    if (!s.live) continue;
+    const base = path.basename(s.url);
+    const jpg = /\.bmp$/i.test(base) ? path.join(GALLERY_DIR, base.replace(/\.bmp$/i, '.jpg')) : null;
+    if (jpg && fs.existsSync(jpg)) return { id: s.imageId, at: s.ts, filedAt: s.filedAt, file: jpg };
+    const own = path.join(GALLERY_DIR, base);
+    if (!fs.existsSync(own)) continue;                                  // taken out of the gallery since
+    if (jpg && Date.now() - s.filedAt < SHOT_JPEG_WAIT_MS) continue;    // its JPEG is on the way
+    return { id: s.imageId, at: s.ts, filedAt: s.filedAt, file: own };
+  }
+  return null;
+}
+
 const lepusApi = createLepusApi({
   dir: APP_DIR,
   notify: () => broadcastEvent({ type: 'lepus_changed', quiet: true, timestamp: new Date().toISOString() }),
+  latestShot: latestLiveShot,
 });
+
+// A word from the add-on game when the commander lands (1.96.0). Once the journal's Docked has been fed to the run it
+// is asked for its sentence, and the co-pilot is handed that to say in its turn (copilotLepus.js): a few seconds after
+// the dock, never in a fight. The run counts its things as said only when the co-pilot has really spoken. A dock read
+// back in a catch-up is not a landing: only one the game wrote in the last two minutes is.
+const LANDING_RECENT_MS = 120000;
+function lepusLanding(events) {
+  if (!Array.isArray(events) || !events.length) return;
+  let docked = false;
+  for (const ev of events) {
+    if (!ev) continue;
+    if (ev.event === 'Undocked') { docked = false; cancelLepusLine(); }
+    else if (ev.event === 'Docked') { const at = Date.parse(ev.timestamp); docked = Number.isFinite(at) && Math.abs(Date.now() - at) < LANDING_RECENT_MS; }
+  }
+  if (!docked) return;
+  const word = lepusApi.landing();
+  if (word) offerLepusLine(word.line, { onSpoken: word.spoken });
+}
 
 // Create server
 const server = http.createServer((req, res) => {
@@ -1359,7 +1431,8 @@ const server = http.createServer((req, res) => {
   const isCopilotAction = pathname === '/copilot-ask' || pathname === '/copilot-news'
     || pathname === '/copilot-rate' || pathname === '/copilot-answer'
     || pathname === '/copilot-trivia' || pathname === '/copilot-trivia-result'
-    || pathname === '/copilot-voice' || pathname === '/copilot-api-status';
+    || pathname === '/copilot-voice' || pathname === '/copilot-api-status'
+    || pathname === '/copilot-lines';
   const needsToken = pathname.startsWith('/api/') || pathname.startsWith('/overlay') || isCopilotAction;
   if (needsToken && !validateToken(req)) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -1387,6 +1460,73 @@ const server = http.createServer((req, res) => {
     const one = onFootVisit(url.searchParams.get('id') || '');
     res.writeHead(one ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(one || { error: 'No such visit' }));
+    return;
+  }
+  // Tick a locker off as done, or untick it (1.94.0). A tick made on foot at that settlement also pins the locker to
+  // where the commander stands. `clear: true` unticks the whole settlement instead; the pins stay.
+  if (pathname === '/api/onfoot/locker' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const b = JSON.parse(body || '{}');
+        const settlement = typeof b.settlement === 'string' ? b.settlement : '';
+        const system = typeof b.system === 'string' ? b.system : null;
+        if (!settlement) throw new Error('No settlement given');
+        if (b.clear === true) {
+          clearLockerMarks(settlement, system);
+        } else {
+          if (typeof b.name !== 'string' || !b.name) throw new Error('No locker given');
+          const now = onFootSnapshot().now;
+          const there = !!now && String(now.place || '').toLowerCase() === settlement.toLowerCase();
+          const here = there ? footSpotNow() : null;
+          const pos = here && (!here.body || !now.body || here.body === now.body) ? { lat: here.lat, lon: here.lon } : null;
+          const kept = markLocker({
+            settlement, system, building: typeof b.building === 'string' ? b.building : null, room: typeof b.room === 'string' ? b.room : null,
+            name: b.name, done: b.done !== false, at: new Date().toISOString(), pos,
+          });
+          if (!kept) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'No such locker on file' })); return; }
+        }
+        touchOnFoot();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(onFootSnapshot()));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
+    return;
+  }
+  // Light or dark (1.95.0): the card's picture, what an estimate rests on, a mark, and a mark taken back.
+  if (pathname === '/api/daylight' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(daylightSnapshot()));
+    return;
+  }
+  if (pathname === '/api/daylight/body' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(daylightDiagnostics(url.searchParams.get('body') || null)));
+    return;
+  }
+  if ((pathname === '/api/daylight/mark' || pathname === '/api/daylight/undo') && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 2048) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const b = JSON.parse(body || '{}');
+        if (pathname === '/api/daylight/undo') {
+          if (typeof b.id !== 'string' || !removeDaylightMark(b.id)) throw new Error('No such mark on file');
+        } else {
+          const r = markDaylight({ kind: b.kind, marketId: b.marketId ?? null, at: typeof b.at === 'string' ? b.at : null });
+          if (r.error) throw new Error(r.error);
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(daylightSnapshot()));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
     return;
   }
   if (pathname === '/api/onfoot/target' && req.method === 'POST') {
@@ -3758,6 +3898,17 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // The Cockpit's list (1.96.0): the last 50 lines from the co-pilot's own record, the newest first, each with the
+  // rating it has now. The page used to know only the lines that arrived while it was open, so one spoken while
+  // another page was up, or before a reload, could not be rated. Read-only; behind the token like the rating itself.
+  if (pathname === '/copilot-lines' && req.method === 'GET') {
+    let lines = [];
+    try { lines = captureStore.recent(50); } catch (e) { console.error('[Copilot] recent lines:', e && e.message); }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ lines }));
+    return;
+  }
+
   // Rate a co-pilot line (👍 +1 / 👎 -1) — feeds the corpus promote/prune engine. No token.
   if (pathname === '/copilot-rate' && req.method === 'POST') {
     let body = '';
@@ -4039,6 +4190,8 @@ server.listen(PORT, '0.0.0.0', () => {
     // companion tick; the log of visits is rebuilt from the journals a few seconds after start, further down.
     // Key codes read off settlement terminals (1.91.0), kept beside the app.
     { const t = initTerminals(APP_DIR); console.log(t.readable ? `[Terminals] key codes on file for ${t.settlements} settlement(s)` : '[Terminals] settlement-terminals.json could not be read: it is left as it is, and nothing new is kept'); }
+    // Light or dark marks (1.95.0), kept beside the app. A mark made or taken back refreshes the arrival briefing.
+    { const d = initDaylight(APP_DIR, { broadcastEvent, position: liveBodyFix, changed: refreshArrivalSoon }); console.log(d.readable ? `[Daylight] ${d.marks} light/dark mark(s) on file` : '[Daylight] daylight-marks.json could not be read: it is left as it is, and no marks are kept'); }
     { const o = initOnFoot(APP_DIR, jd, { broadcastEvent, sendOverlay: sendOverlayMessage, track: trackBetween, liveRadius: liveBodyRadius, codes: terminalsAt, position: livePosition }); console.log(`[OnFoot] ${o.kinds} kind(s) of item held${o.target ? `, working toward ${o.target}` : ', no target picked'}`); }
     // Approach recorder: samples Status.json once a second while a descent is open, nothing otherwise.
     { const a = initApproach(APP_DIR, jd, { broadcastEvent, sendOverlay: sendOverlayMessage, applyStatePatch, readState: readStateFile }); console.log(`[Approach] ${a.runs} run(s) on file at ${a.targets} target(s)`); }
@@ -4132,6 +4285,14 @@ setInterval(() => { sampleMarketHistory().catch(() => {}); }, 6 * 3600e3).unref(
         const of = rebuildOnFoot(listJournalFiles(jd));
         console.log(`[OnFoot] ${of.visits} time(s) on the ground and ${of.missions} on-foot mission(s) in ${of.files} journal(s)${of.open ? ', on foot now' : ''}`);
       } catch (e) { console.error('[OnFoot] rebuild failed:', e && e.message); }
+
+      // Light or dark (1.95.0): how every scanned body turns and where every surface place is, from every journal
+      // at every start. Nothing is kept on disk but the commander's own marks.
+      try {
+        const dl = rebuildDaylight(listJournalFiles(jd));
+        console.log(`[Daylight] ${dl.bodies} body record(s) in ${dl.systems} system(s) and ${dl.places} surface place(s) in ${dl.files} journal(s)`);
+        flushArrival();
+      } catch (e) { console.error('[Daylight] rebuild failed:', e && e.message); }
     }, 4000).unref?.();
   } catch (e) {
     console.error('[Mining] init failed:', e && e.message);
@@ -4194,10 +4355,17 @@ setInterval(() => { sampleMarketHistory().catch(() => {}); }, 6 * 3600e3).unref(
       sendOverlay: sendOverlayMessage,
       captureLine: captureStore.capture,
       recordGameScreenshot,
+      // Is the commander out of the ship right now (1.93.1)? The on-foot log's answer, for the co-pilot: null
+      // aboard, else what kind of walk it is and whether they are driving the SRV in the middle of it.
+      footNow: () => { const n = onFootSnapshot().now; return n ? { kind: n.kind, place: n.place, inSrv: isInSrvNow() } : null; },
       // Where the reader stopped, so the next boot carries on from there instead of skipping the gap (1.62.4).
       positionFile: path.join(APP_DIR, 'journal-position.json'),
       // The add-on game's real run (1.69.0): every raw journal line, live and catching up.
-      lepusFeed: (events) => lepusApi.journal(events),
+      // And at a landing the co-pilot may be handed a sentence about it (1.96.0).
+      lepusFeed: (events) => {
+        lepusApi.journal(events);
+        try { lepusLanding(events); } catch (e) { console.error('[Lepus] landing line failed:', e && e.message); }
+      },
     });
   } catch (e) {
     console.error('[Watcher] Failed to start:', e && e.message);

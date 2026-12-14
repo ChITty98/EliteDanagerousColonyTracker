@@ -102,3 +102,7 @@ approach-runs.jsonl
 
 # journal watcher position — holds the local journal folder path, never committed
 journal-position.json
+
+# light or dark at a surface place: the marks the commander taps (1.95.0) — commander data, never committed
+daylight-marks.json
+daylight-marks.unreadable-backup.json

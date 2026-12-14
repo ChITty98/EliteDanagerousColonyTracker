@@ -230,6 +230,14 @@ export const MISSIONS = {
 };
 export const RISKS = ['low', 'medium', 'high'];
 export const RISK_WEIGHT = { low: 0.45, medium: 0.35, high: 0.2 }; // how often the board offers each. PLACEHOLDER
+// Whose work the board brings, and what a young organization is offered (1.96.0). The commander, 2026-12-13, of a
+// run that had seen one board in four docks at the bay, with one job of three for the aligned faction and that one
+// high risk: weight it toward the aligned faction, and high risk "doesn't feel right for a young team".
+// PLACEHOLDERS, both figures.
+export const BOARD = {
+  leadShare: 1 / 2,   // of the jobs after the board's first, the share that are the aligned faction's while it gives work
+  youngUntil: 5,      // teams sent before the board offers anything at high risk
+};
 
 // ---- a job's level: a rank on the same ladder as the skills, 0 to Elite II ----
 // The board draws it around the best rank a ready agent holds in the job's OWN skill (1.83.0). Before, it went by the

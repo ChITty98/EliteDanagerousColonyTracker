@@ -21,6 +21,20 @@ interface CopilotLine {
   ts: string;
   live?: boolean; // true = paid live generation (worth rating → feeds the free pool); false = free canned/promoted
   question?: { id: string; layer: string; learnKey: string; options: { label: string; value: string }[] };
+  fromRecord?: boolean; // read back from the co-pilot's record when the page opened (1.96.0), not heard while it was open
+}
+
+// What the page keeps and lists (1.96.0): the record's last 50 lines, then whatever arrives while it is open.
+const MAX_LINES = 50;
+
+/** A line's time as the list shows it: the clock time for today's, the date with it for an older one. */
+function lineTime(ts: string): string {
+  const d = new Date(ts);
+  if (!ts || Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const now = new Date();
+  const today = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return today ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
 }
 interface Pack {
   id: string;
@@ -155,7 +169,34 @@ export function CopilotPage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const backend = useAppStore((s) => s.settings.copilotBackend ?? 'cli');
   // The API tally refreshes whenever a line lands. Hidden for anyone not on the API (most users).
-  const apiStatus = useApiStatus(lines.length);
+  // Keyed on the count of lines heard, not on how many are listed: the list is full from the start now (1.96.0), so
+  // its length no longer moves when a line arrives.
+  const apiStatus = useApiStatus(flashKey);
+
+  // The record's last 50 lines (1.96.0), so a line spoken while another page was up, or before a reload, is here to
+  // be rated. Lines heard while this was loading stay on top, and a line in both is listed once.
+  useEffect(() => {
+    let alive = true;
+    type Recorded = { id?: string; ts?: string | null; line?: string; mood?: string | null; beat?: string | null; live?: boolean; rating?: 1 | -1 | null };
+    fetch(withTok('/copilot-lines'))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { lines?: Recorded[] } | null) => {
+        if (!alive || !d || !Array.isArray(d.lines)) return;
+        const recorded = d.lines.filter((l) => typeof l.line === 'string' && l.line);
+        const loaded: CopilotLine[] = recorded.map((l) => ({
+          id: l.id, line: l.line as string, mood: l.mood || undefined, beat: l.beat || undefined, ts: l.ts || '', live: !!l.live, fromRecord: true,
+        }));
+        setLines((prev) => {
+          const have = new Set(prev.map((l) => l.id).filter(Boolean));
+          return [...prev, ...loaded.filter((l) => !l.id || !have.has(l.id))].slice(0, MAX_LINES);
+        });
+        const marks: Record<string, 1 | -1> = {};
+        for (const l of recorded) if (l.id && (l.rating === 1 || l.rating === -1)) marks[l.id] = l.rating;
+        setRated((prev) => ({ ...marks, ...prev }));
+      })
+      .catch(() => { /* the list starts empty, as it did before */ });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     const unsub = sseSubscribe('copilot_line', (ev) => {
@@ -165,7 +206,7 @@ export function CopilotPage() {
       setLines((prev) => [
         { id: e.id, line: e.line as string, mood: e.mood, beat: e.beat, ts: e.timestamp || new Date().toISOString(), live: isLive, question: e.question },
         ...prev,
-      ].slice(0, 30));
+      ].slice(0, MAX_LINES));
       setFlashKey((k) => k + 1); // trigger the flash + line animation
       if (e.beat === 'whats-on-your-mind' || e.beat === 'news') setThinking(false); // the on-demand line landed
       if (e.usage) {
@@ -256,7 +297,7 @@ export function CopilotPage() {
   // component, so the textarea doesn't remount and lose focus on each keystroke.
   const renderFeedback = (id?: string) => {
     if (!id) return null;
-    if (rated[id]) return <span className="text-xs text-white/40">noted ✓</span>;
+    if (rated[id]) return <span className="text-xs text-white/40">{rated[id] === 1 ? '👍' : '👎'} noted ✓</span>;
     const showWhy = pendingDown === id;
     return (
       <div className="flex flex-col gap-1.5 mt-1.5 max-w-xl">
@@ -407,6 +448,8 @@ export function CopilotPage() {
           {latest ? (
             <div key={flashKey} className="copilot-line-in max-w-3xl">
               {latest.live && <div style={{ color: '#f5b945' }} className="text-[10px] font-bold tracking-widest mb-1">{'●'} LIVE — worth rating</div>}
+              {/* A line read back from the record was said before this page opened: it carries its time (1.96.0). */}
+              {latest.fromRecord && lineTime(latest.ts) && <div className="text-[10px] text-white/50 tracking-widest mb-1">SAID {lineTime(latest.ts)}</div>}
               <div className="text-lg md:text-2xl text-white leading-snug">{latest.line}</div>
               {latest.question ? renderQuestion(latest) : renderFeedback(latest.id)}
             </div>
@@ -522,21 +565,27 @@ export function CopilotPage() {
         </div>
       )}
 
+      {/* Every line the page has, the newest first (1.96.0: it was the last seven heard while the page was open). The
+          record's last 50 are here from the moment it opens, each with its time, and a rated one shows its thumb. */}
       {lines.length > 1 && (
-        <div className="space-y-1.5 mt-4">
-          <div className="text-[11px] text-muted-foreground/70 mb-1">Click any line to rate it or leave a note.</div>
-          {lines.slice(1, 8).map((l, i) => (
-            <div key={`${l.ts}-${i}`} className="border-l-2 border-border/50 pl-3">
-              <button
-                onClick={() => setExpandedLine(expandedLine === l.id ? null : (l.id || null))}
-                className={`text-sm text-left w-full transition-colors ${expandedLine === l.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                {l.live && <span style={{ color: '#f5b945' }} className="text-[10px] font-bold mr-1.5">{'●'} LIVE</span>}
-                {l.line}
-              </button>
-              {expandedLine === l.id && renderFeedback(l.id)}
-            </div>
-          ))}
+        <div className="mt-4">
+          <div className="text-[11px] text-muted-foreground/70 mb-1">The {lines.length - 1} before it, newest first. Click any line to rate it or leave a note.</div>
+          <div className="space-y-1.5 max-h-[28rem] overflow-y-auto pr-1">
+            {lines.slice(1).map((l, i) => (
+              <div key={l.id || `${l.ts}-${i}`} className="border-l-2 border-border/50 pl-3">
+                <button
+                  onClick={() => setExpandedLine(expandedLine === l.id ? null : (l.id || null))}
+                  className={`text-sm text-left w-full transition-colors ${expandedLine === l.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  {lineTime(l.ts) && <span className="text-[10px] text-muted-foreground/60 mr-1.5 tabular-nums">{lineTime(l.ts)}</span>}
+                  {l.live && <span style={{ color: '#f5b945' }} className="text-[10px] font-bold mr-1.5">{'●'} LIVE</span>}
+                  {l.line}
+                  {l.id && rated[l.id] && <span className="ml-1.5 text-xs" title={rated[l.id] === 1 ? 'You rated this up' : 'You rated this down'}>{rated[l.id] === 1 ? '👍' : '👎'}</span>}
+                </button>
+                {expandedLine === l.id && renderFeedback(l.id)}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

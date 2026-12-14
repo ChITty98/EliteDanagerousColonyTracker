@@ -2,6 +2,83 @@
 
 All notable changes to ED Colony Architect (named ED Colony Tracker through v1.33.0).
 
+## [1.96.0] — 2026-12-14
+
+### Added — The Cockpit lists the co-pilot's last 50 lines, and any of them can be rated
+- **Cause.** The list lived only in the open page. It held the lines that arrived while the Cockpit was showing, showed the newest and the seven before it, and a reload emptied it. A line spoken while another page was open never reached it, so it could not be rated.
+- **Now** the page reads the last 50 lines from the co-pilot's own record when it opens: the newest in the seat, marked with the time it was said, and the other 49 under it in a scrolling list, newest first, each with its time. Click any line to rate it or leave a note. One already rated shows its thumb. Lines that arrive while the page is open go on top as before.
+- Only the end of the record is read (the last 256 KB, reading further back only when that holds fewer than 50 lines), through one read-only route behind the same token as the rating itself.
+- **Also fixed:** the API tally on that page refreshed at once when the list grew, so once the list was full (at 30 lines before this build) a new line no longer did that, and the tally waited for its 30-second refresh. It now refreshes on every line heard.
+
+### Added — Dark Lepus: the co-pilot says what is waiting when you land
+- **When.** After you dock, with the co-pilot on: five seconds at the soonest. It waits its turn like every other line: never in a fight, and when the co-pilot has just said its own line about the dock, only once the usual gap between lines has passed (2.5 seconds at Chatty, 17.5 at Normal, 47.5 at Quiet; it then looks again every 8 seconds). On the rehearsal copy at Normal it came 21 seconds after the dock. It is dropped if you undock first or two minutes pass unsaid, and offered again at the next landing.
+- **At Bay 42a** it speaks for a team holding for your word, a team back, a candidate, something that has come up, an errand, the contact's work, an agent who needs you (standing down, held, notice given, unhappy), and work on the board while this dock's action is open. **Anywhere else** it speaks only for a team holding for your word and a candidate, since neither can wait.
+- **Wording.** Ready-made words, from the titles the "What needs you" list already shows: the most pressing thing, and a count of the rest. "Dark Lepus: the espionage team is back, and two more are waiting." After a title that has a comma of its own, the count is a sentence of its own, so the two cannot be read as one list: "Dark Lepus: an errand, a trade at the bar. One more is waiting." No API call, no cost, no figures, and the same words whoever is in the co-pilot's seat.
+- **No nagging.** Each thing is said at one landing and not again until it changes, and it counts as said only when the line was really spoken. That is kept while the app runs and is not in the save: after the app is started again, whatever is still waiting is said once more.
+- **Not spoken:** Orion, the bay's exposure and upkeep, which stay on the list and its pop-up; and anything about the simulation. The sentence is for your run only.
+- The sentence is built inside the add-on (`server/lepus/landing.js`), which still imports nothing from the app. The server hands it to the co-pilot.
+
+### Changed — Dark Lepus: the board leans to your aligned faction, and a young organization is offered no high-risk work
+- **What the run showed.** One board in four docks at the bay. Three jobs on it, one of them for the aligned faction, and that one high risk. Every faction that gives work was as likely as the next for each job, and each job was high risk one time in five, whoever was asking.
+- **The aligned faction first.** While it gives the organization work, the board's first job is its own, with no draw. Each job after that is drawn with the aligned faction as likely as every other faction there together: a half, where with three factions giving work it was a third. When the aligned faction gives no work, the draw is as it was.
+- **A young organization.** Until five teams have been sent, the board offers nothing at high risk: each job is low or medium, in the proportion the two always had (45 to 35). A score to settle is still high risk, by its own rule.
+- **Starting figures, both:** a half, and five teams. How often a board comes up is not changed: a 1 in 3 chance at a dock at the bay that counts, until the Intel and roster track is raised.
+- Boards already drawn stay as they are, and the save is not changed.
+
+## [1.95.0] — 2026-12-14
+
+### Added — Light or dark: two buttons on the 2nd Screen, and an estimate for any place on that body
+- **A card with two buttons, Light and Dark,** on the 2nd Screen whenever the game gives your position on a body: on the ground, or flying below 5 km. A tap keeps the time, the body and your position from the game's status file. Nothing is typed, no screenshot is read, nothing is sent anywhere and it costs nothing.
+- **What the app works out.** The journal's scans say how long a body takes to turn and how long each orbit above it takes. They do not say which way it faced at any moment, which way round the game counts longitude, which star lights the ground, or where in its year the body is, and none of that is assumed: every way the light could move over the body is listed, your marks are set against each, and the ways that fit are kept.
+- **What it says.** Light or dark at a place only when every way that is left agrees, with the window in which it next changes: "Dark · light between Wed, Dec 16 19:10 and Thu, Dec 17 03:40". Otherwise it says it is not known, and shows what you last marked there.
+- **Where.** On the card, for where you are. Behind "places" on the card, for the surface places of the system you are in that are on a body with a mark. One line on the arrival briefing, beside the gravity, when the station you are coming in to is on a body.
+- **What narrows it most:** a light mark and a dark mark at one place, both made on the ground, some minutes to a few hours apart. That is a sunset or a sunrise caught, and it fixes the cycle there. Marks at two places well apart on the body say which way round the light runs, which the estimate for any other place needs. Marks near the equator and far from it, between them, teach the season: far from the equator the hour of sunset turns on it. One mark alone says nothing of later.
+- **Not read as a sunset caught:** two marks so close that the sun has moved less than half a degree in height between them, and two marks of which one was made from up high (from there the sun is seen over ground that is already dark). Each still counts for what it says alone.
+- **A body that keeps one face to its star** may have light that never moves. That stays open until one place on the body has been marked both light and dark from the ground; from then on the light is taken to move. That is a choice and not arithmetic (on a tilted body lit by the star it faces, a place on the edge of the dark is light and dark by turns as the star nods), so it is undone when the marks fit a light that never moves plainly better: by more than one mark and more than a tenth of them, a starting figure.
+- **Undo** beside the mark, for an hour. **A slip of the finger:** the other button within two minutes at the same place takes the first tap's place, and the card says "in place of" (two minutes is a starting figure). A mark that cannot be true together with the newer ones is left out of the estimate and counted on the card.
+- **Checked against made-up worlds:** 1,900 bodies invented by a test script (planets, slow turners, bodies that keep one face to their star, and moons of a small star that circles a larger one), each with marks made by an observer on it and 120 questions put to the estimate: 228,000 questions. Outside the choice above it never called a place wrong, and every window it gave held the real change. The choice did not hold on 28 of the 900 moons (the small star lit the ground, and a place on the edge of its dark had been seen both ways): there, 626 of the 1,122 answers it gave were wrong, until more marks came.
+- **Kept:** your marks, in `daylight-marks.json` beside the app; a file there that cannot be read is copied aside and left alone. How bodies turn (Scan, ScanBaryCentre) and where surface places are (ApproachSettlement) is read from every journal at each start and kept nowhere. No change to `colony-data.json`.
+- **Routes:** `GET /api/daylight`, `POST /api/daylight/mark`, `POST /api/daylight/undo`, and `GET /api/daylight/body` (what an estimate rests on: the scan figures, every way the light could move, the marks).
+- Limits: a body needs its own scan and the scan of each thing it circles up to a star (a pair's shared centre is scanned along with either of the two); the card says which is missing. Near a pole of a tilted body nothing is called until the marks have settled the season. A place is called light only with the sun at least 2° clear of the level horizon, dark only with it 2° under: a starting figure, as is the 5 km. Times are your device's own clock. Not known and not assumed: whether the game lights a moon from the star it circles or from a brighter one further out; the marks decide. The app takes one star to light a body: were the game to light a moon from two at once, marks on the side facing the nearer one would not fit, and would be counted as left out.
+
+### Added — Ships: the Copperhead
+- **The Copperhead is on the Ships page** with its speed, boost, shields and jump range. It was not in the hull table; the open hull data the table is checked against has 48 hulls, none of them this one.
+- **Its base figures are worked back from the shipyard screen of a flown one** (438 m/s, 650 m/s boosted, 465 MJ of shields, with 6A Dirty Drive G5 thrusters, a 6A reinforced G3 shield generator and no boosters) through the same curves as every other hull: 270 m/s, 400 m/s boosted, 220 MJ, hull 280 t. The same ship's jump range comes out at 34.12 ly unladen and 22.78 ly laden, as the screen shows.
+- Medium pad, from Frontier's own name for the hull (`mediumsmuggler01`). Its seats are not on file.
+
+## [1.94.0] — 2026-12-13
+
+### Changed — On Foot: the screen while you are on the ground
+- **The order is now mission, map, key codes.** What you picked up, downloaded and used stood between the heading and the codes; it is one line of counts now, and a tap opens the lists. The 2nd Screen card shows the same order with counts only.
+- **Key codes are about twice the size,** one large row for each locker, case or container, the code in heavy figures.
+- **Tick a locker off.** Tap its row when it is done: it is struck through with the time. Tap again to untick. "Clear marks" unticks the whole settlement. Ticks are kept with the codes in `settlement-terminals.json`, a later reading of the room keeps them, and nothing resets them: the app does not know when the game refills a locker. On the On Foot page and the 2nd Screen card.
+- **The map opens 100 m across, centred on you, and follows you.** Minus and plus step it through 50, 100 and 200 m, "Whole walk" shows all of this visit, and the choice is kept on that device. It was drawn far too wide: earlier visits' paths out to 500 m from the settlement widened the picture, which made a walk of 208 m by 168 m a picture about 660 m across. Earlier visits no longer widen it; their paths stay, fainter.
+- **Pickup dots are gone from the map.** Each sat on the nearest kept point of the track in time: on the walk measured, 68 pickups stood on 24 points, up to four minutes from where the thing was taken. Kills and downloads are still marked. The pickup list and the log are unchanged.
+- **Pins.** A terminal is pinned where you stood when you took a shot of it. A locker is pinned where you stand when you tick it, with its name and key code, on this visit and later ones; a ticked one is grey with a check. Both positions come from the game's status file at that moment, not from the track's 15 m steps. Names and codes are written where the map is close enough to tell pins apart (two pixels to the metre or more); further out the pins are drawn bare.
+- **The map is drawn at the size it is shown,** so its words are the same size on an iPad as on a desk. Drawn at one fixed size and shrunk to fit, a label came out under 10 px beside the menu on an iPad.
+- **Two lockers that would read alike are told apart.** A row goes by its short name ("Locker 3") unless another row of the room has the same one; a pin does unless another of that name is pinned within 25 m. Those keep their full names.
+- Limits: the app cannot place a locker by itself, since the journal names neither the room nor the container; the latest tick made on foot moves a locker's pin, so tick at the locker; a tick made from the SRV pins nothing; one terminal lists every room, so a shot places the terminal and not the room; shots within 10 m of each other count as one terminal. The 100 m is a starting figure.
+
+## [1.93.1] — 2026-12-13
+
+### Fixed — Co-pilot: terminal shots, and knowing you are on foot
+- **A terminal shot is no longer something to remark on.** The reader is now told what the shot is for: you handing it a room's lockers and key codes to keep, often several in a row in the middle of a fight. For a terminal the line is one short confirmation (the room, and how many key codes) or nothing. It is told never to complain about, tease or hurry you for taking it, to say nothing else of the shot, and never to say a code aloud.
+- **A row cut off at the edge of the scrolling list is left out,** not kept under a clipped name. Scroll and take another shot to add it.
+- **One answer to "on foot?".** The co-pilot kept its own, built only from the events it saw happen while the exe was open, so a session that began on foot, or a walk around a port, read as being in the ship. It is now handed the on-foot log's answer each time it considers speaking.
+- **No hull lines from a fight on foot.** Being shot at, or shields going down, made a hull-damage line. On foot neither is about the ship; only the game's own hull-damage line still makes one.
+- **Silent in a fight on foot.** Being shot at, or a kill, holds every line until two minutes have passed with neither. Back aboard, the hold ends at once. In the ship the rule is unchanged (combat music).
+- **No cockpit filler on foot.** The quiet-moment lines are written for the cockpit ("your throttle choice…"); they wait until you are back aboard.
+- Limits: the two minutes are a starting figure; a kill that pays no bounty writes nothing to the journal, so a long lull inside a raid can let a line through. Driving the SRV is as it was.
+
+## [1.93.0] — 2026-12-13
+
+### Added — Dark Lepus: a leader's picture from your next F10
+- **"Use my next F10" in the panel that opens when you click a leader's face** on the Regard card, beside "Open a picture". Hit it, press F10 in the game on the services screen, and the screenshot opens in the circle by itself. Drag, zoom and save as before.
+- **It takes the next F10 you press after hitting the button,** never an earlier one, and it waits until you press F10 or hit "Stop waiting". An old screenshot the app only reads later, at a catch-up after the exe was closed, is not taken either. Press F10 twice within a few seconds and either of the two may be the one that opens.
+- **It works from the 2nd Screen** or any other device: the exe hands the page the picture from the gallery, so there is no file to look for.
+- The picture is the gallery's own full-size copy, the JPEG once the app has made one, and only the newest F10 can be asked for. Nothing is read off the screenshot, nothing is sent anywhere and it costs nothing. "Open a picture" stays. No change to the save.
+- Limits: the screenshot has to be one the app files (taken in a system the app knows, and found in the game's default screenshot folder). A BMP is held back for up to 8 seconds while its JPEG is made.
+
 ## [1.92.0] — 2026-12-11
 
 ### Added — On Foot: terminal key codes with the co-pilot off

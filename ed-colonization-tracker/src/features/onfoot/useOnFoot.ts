@@ -41,17 +41,23 @@ export interface Totals {
   visits: number; landings: number; places: number; seconds: number; bountyKills: number; killsByType: Tally[]; bonds: number;
   missions: { accepted: number; completed: number; failed: number }; pickedUp: Tally[]; received: Tally[]; used: Tally[]; deaths: number;
 }
-/** A locker as a settlement terminal printed it (1.91.0): its key code, or none, and when that code was read. */
-export interface TerminalLocker { name: string; code: string | null; at: string | null }
+/** A spot on the body the commander is on. */
+export interface Spot { lat: number; lon: number; at: string | null }
+/**
+ * A locker as a settlement terminal printed it (1.91.0): its key code, or none, and when that code was read. Since
+ * 1.94.0 also when the commander ticked it off as done, and where they stood when they did (its place on the map).
+ */
+export interface TerminalLocker { name: string; code: string | null; at: string | null; doneAt?: string | null; pin?: Spot | null }
 export interface TerminalRoom { building: string | null; room: string | null; at: string; lockers: TerminalLocker[] }
-export interface TerminalCodes { name: string; system: string | null; rooms: TerminalRoom[] }
+/** `terminals` (1.94.0): where each terminal shot was taken. One terminal lists every room, so it places the terminal. */
+export interface TerminalCodes { name: string; system: string | null; rooms: TerminalRoom[]; terminals?: Spot[] }
 export interface OnFootSnapshot {
   target: TargetRef | null; list: PickupList | null; suggestions: Suggestion[]; groups: TargetGroup[]; worn: Worn | null;
   holdings: { lockerAt: string | null; backpackAt: string | null; kinds: number; inBackpack: number };
   now: Visit | null; codes?: TerminalCodes | null; visits: Visit[]; visitsOnFile: number; quietWalks: number; totals: Totals;
   source: { recipes: string; names: string };
 }
-export interface Mark { kind: 'landing' | 'settlement' | 'kill' | 'pickup' | 'download'; label: string; lat: number; lon: number; at: string; offBy?: number }
+export interface Mark { kind: 'landing' | 'settlement' | 'kill' | 'download'; label: string; lat: number; lon: number; at: string; offBy?: number }
 export interface TrackPoint { at: string; lat: number; lon: number }
 export interface VisitDetail { visit: Visit; radius: number | null; points: TrackPoint[]; marks: Mark[] }
 /** Where the commander stands right now (1.90.0): from the game's status file, with the way they face. */
@@ -92,8 +98,23 @@ export function useOnFoot() {
     } catch { setError('The app is not answering.'); }
   }, []);
 
-  return { data, error, setTarget };
+  // Tick a locker off as done or untick it (1.94.0); with `name` null, untick the whole settlement.
+  const markLocker = useCallback(async (codes: TerminalCodes, room: TerminalRoom | null, name: string | null, done: boolean) => {
+    const body = name == null || !room
+      ? { settlement: codes.name, system: codes.system, clear: true }
+      : { settlement: codes.name, system: codes.system, building: room.building, room: room.room, name, done };
+    try {
+      const r = await fetch(withToken('/api/onfoot/locker'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.ok) { setData((await r.json()) as OnFootSnapshot); setError(null); }
+      else setError('That mark could not be kept.');
+    } catch { setError('The app is not answering.'); }
+  }, []);
+
+  return { data, error, setTarget, markLocker };
 }
+
+/** What the key-code list calls when a locker is tapped (room and name), or with nulls for "Clear marks". */
+export type MarkLocker = (codes: TerminalCodes, room: TerminalRoom | null, name: string | null, done: boolean) => void;
 
 /** One visit with its walked track and a mark for each thing that happened on it. */
 export async function fetchVisit(id: string): Promise<VisitDetail | null> {

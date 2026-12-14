@@ -49,9 +49,15 @@ const state = {
   srvType: null,     // 'lander01'
   onFoot: false,
   fromSrv: false,    // on foot having stepped out of the SRV (vs out of the ship)
+  afoot: false,      // on foot ANYWHERE by the on-foot log, a port's concourse included (1.93.1)
   motherShip: null,  // hull id of the ship we left behind — it follows us
   since: null,
 };
+
+/** For tests: back to "aboard, nothing known". */
+export function _resetAway() {
+  Object.assign(state, { inSrv: false, srvType: null, onFoot: false, fromSrv: false, afoot: false, motherShip: null, since: null });
+}
 
 /** The hull the co-pilot is sitting in. Captured before launch, never an SRV. */
 export function noteMotherShip(hullId) {
@@ -66,8 +72,14 @@ export function awayState() {
 /**
  * Fold one parsed tick into the away state. Returns true when the state changed
  * (so callers can fire an arrival/departure beat).
+ *
+ * `foot` (1.93.1) is what the on-foot log (server/journal/onFoot.js) says at this moment: null aboard, else
+ * { kind: 'landed' | 'docked', inSrv }. That log is the app's one record of the commander being out of the ship, and
+ * it also knows what writes no Disembark for this module to see: a session that began on foot, a death on foot, a
+ * walk already under way when the exe started. So it has the last word on "on foot". Left out (undefined) by a
+ * caller that has no on-foot log, and then the events alone decide, as before.
  */
-export function awayProcess(parsed, stateSnapshot) {
+export function awayProcess(parsed, stateSnapshot, foot) {
   let changed = false;
 
   // Seed the mothership from persisted state on first use / after a restart.
@@ -103,6 +115,20 @@ export function awayProcess(parsed, stateSnapshot) {
     if (ev.SRV) state.inSrv = true;   // climbed back into the Nomad
     state.since = ev.timestamp;
     changed = true;
+  }
+
+  if (foot !== undefined) {
+    // The log keeps a visit open while the commander drives the SRV in the middle of it: that is not walking.
+    const walking = !!foot && !foot.inSrv && !state.inSrv;
+    state.afoot = walking;
+    if (!foot) {
+      if (state.onFoot) changed = true;
+      state.onFoot = false;
+      state.fromSrv = false;
+    } else if (walking && foot.kind === 'landed' && !state.onFoot) {
+      state.onFoot = true; // out on a surface with no Disembark seen
+      changed = true;
+    }
   }
 
   return changed;

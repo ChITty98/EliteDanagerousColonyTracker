@@ -463,7 +463,11 @@ export function foundIndex(visits) {
   return Object.fromEntries(Object.entries(by).map(([k, m]) => [k, [...m.values()].sort((a, b) => b.count - a.count).slice(0, 3)]));
 }
 
-/** A point on the track for each thing that happened, placed by time. */
+/**
+ * A point on the track for each kill and each download, placed by time. Pickups are not marked (1.94.0): 68 of them
+ * on one walk sat on 24 track points, each up to four minutes from where the thing was taken, so they showed nothing
+ * and hid the rest ("clutters the map adding no value"). What was picked up stays in the visit's lists.
+ */
 export function marksFor(v, points) {
   const marks = [];
   if (v.landing) marks.push({ kind: 'landing', label: 'Where you landed', lat: v.landing.lat, lon: v.landing.lon, at: v.start });
@@ -476,7 +480,6 @@ export function marksFor(v, points) {
   const add = (kind, label, at) => { const p = nearest(at); if (p) marks.push({ kind, label, at, ...p }); };
   for (const k of v.kills) add('kill', k.type, k.at);
   for (const b of v.bonds) add('kill', 'Combat bond', b.at);
-  for (const p of v.pickups) add('pickup', `${p.count > 1 ? `${p.count} × ` : ''}${p.label}`, p.at);
   for (const p of v.received) add('download', p.label, p.at);
   return marks;
 }
@@ -705,7 +708,7 @@ const EARLIER_SHOWN = 6; // earlier visits to the same place drawn under the liv
 
 /**
  * The walk in progress, for the live map (1.90.0): the open visit with its track and marks, where the commander
- * stands right now with the heading, and the tracks and pickup spots of earlier visits to the same place. Null when
+ * stands right now with the heading, and the tracks and download spots of earlier visits to the same place. Null when
  * nobody is on the ground.
  */
 export function onFootLive() {
@@ -732,7 +735,7 @@ export function onFootLive() {
       earlier.push({
         id: x.id, start: x.start,
         points: points.map((p) => ({ at: p.at, lat: p.lat, lon: p.lon })),
-        marks: marksFor(x, points).filter((m) => m.kind === 'pickup' || m.kind === 'download'),
+        marks: marksFor(x, points).filter((m) => m.kind === 'download'),
       });
     }
   }

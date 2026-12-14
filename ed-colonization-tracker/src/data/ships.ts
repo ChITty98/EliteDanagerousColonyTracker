@@ -52,6 +52,12 @@ export const HULLS: Record<string, HullStats> = {
   // (481 / 591 m/s and 306 MJ on 2026-10-25) through the same curves with the ship's own engineering
   // (6A Dirty G5 + Drag Drives, 4A reinforced generator); hull mass 260 t as the screen shows it.
   mediumtransport01: { journalName: 'mediumtransport01', name: 'Lynx Highliner', padClass: 2, speed: 285, boost: 350, hullMass: 260, baseShields: 200, crew: 2, source: 'in-game' },
+  // Copperhead: not in coriolis-data (48 hulls there on 2026-12-13, none of them this one). Base speed, boost and
+  // shields back-solved from the shipyard screen (438 / 650 m/s and 465 MJ on 2026-12-13) through the same curves
+  // with the ship's own engineering (6A Dirty G5, a 6A reinforced G3 generator, no boosters); hull mass 280 t as
+  // the screen shows it. The pad size is Frontier's own id ("mediumsmuggler01"), as for the Lynx. Its seats have
+  // not been read off a screen: 0 here means not known, and nothing reads it.
+  mediumsmuggler01: { journalName: 'mediumsmuggler01', name: 'Copperhead', padClass: 2, speed: 270, boost: 400, hullMass: 280, baseShields: 220, crew: 0, source: 'in-game' },
   // Owned, not in coriolis-data, no shipyard screen read yet: n/a until its base figures are entered.
   anacondamkii: { journalName: 'anacondamkii', name: 'Anaconda Mk II', padClass: 3, speed: 0, boost: 0, hullMass: 0, baseShields: 0, crew: 0, source: 'missing' },
 };

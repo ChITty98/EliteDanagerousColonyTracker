@@ -16,7 +16,7 @@ const faqItems: FaqItem[] = [
           While an approach run is in progress (1.97.0) the Companion page shows the run in place of its usual
           cards: the coach&rsquo;s word, the distance to the target, altitude, closing speed, the HUD countdown,
           the time from 100 km and how far ahead or behind your shortest run there you are, the pad once it is
-          granted, and the run&rsquo;s phases. The NPC threat banner still shows above it.
+          granted, and the run&rsquo;s phases. The NPC threat banner and the cargo-scan warning still show above it.
         </p>
         <p className="mt-2">
           <strong>Show companion</strong> brings the usual cards back for the rest of that run, with the

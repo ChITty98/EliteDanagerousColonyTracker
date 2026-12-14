@@ -6,6 +6,7 @@ import { SightingCard } from './SightingCard';
 import { ChecklistCard } from './ChecklistCard';
 import { OnFootCard } from './OnFootCard';
 import { DaylightCard } from './DaylightCard';
+import { ScanWatchCard } from './ScanWatchCard';
 import { DomainTasksCard } from './DomainTasksCard';
 import { ArrivalBriefingCard, useArrivalBriefing } from './ArrivalBriefingCard';
 import { ApproachTakeover, ApproachPinned, ApproachFinishBanner, useLiveApproach } from './ApproachTakeover';
@@ -182,7 +183,7 @@ export function CompanionPage() {
 
     // Catch-all for other event types we want in the live feed but don't
     // process specially (contribution / fc_jump_scheduled / scan_highlight / etc.)
-    const FEED_ONLY_TYPES = ['contribution', 'fc_jump_scheduled', 'fc_jump_cancelled', 'fc_space_update', 'scan_highlight', 'first_footfall', 'fss_complete', 'sc_drop', 'supercruise_exit', 'companion_action', 'carrier_jump', 'carrier_cargo_updated', 'ship_cargo', 'market_snapshot_updated', 'map_worthy', 'sighting_recorded', 'screenshot_saved'];
+    const FEED_ONLY_TYPES = ['contribution', 'fc_jump_scheduled', 'fc_jump_cancelled', 'fc_space_update', 'scan_highlight', 'first_footfall', 'fss_complete', 'sc_drop', 'supercruise_exit', 'companion_action', 'carrier_jump', 'carrier_cargo_updated', 'ship_cargo', 'market_snapshot_updated', 'map_worthy', 'sighting_recorded', 'screenshot_saved', 'scan_risk', 'scan_logged'];
     for (const type of FEED_ONLY_TYPES) {
       unsubs.push(sseSubscribe(type, (ev) => {
         setEvents((prev) => [ev as CompanionEvent, ...prev].slice(0, 50));
@@ -316,7 +317,8 @@ export function CompanionPage() {
       {approach.live && !takeover ? <ApproachPinned live={approach.live} onBack={() => setPeekRun(null)} /> : null}
       {approachFinish ? <ApproachFinishBanner finish={approachFinish} onDismiss={() => setDismissedFinish(approachFinish.runId)} /> : null}
 
-      {/* During the approach takeover only the threat banner stays above it; the position and carrier strips wait. */}
+      {/* During the approach takeover only the threat banner and the cargo-scan warning stay above it; the position and
+          carrier strips wait. */}
       {!takeover && (<>
       {/* Commander Position — authoritative location + how we determined it */}
       <div className="bg-card border border-border rounded-lg px-4 py-2 mb-4 flex items-center justify-between gap-3">
@@ -435,6 +437,10 @@ export function CompanionPage() {
           <style>{`@keyframes threat-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); } 50% { box-shadow: 0 0 16px 4px rgba(239,68,68,0.8); } }`}</style>
         </div>
       )}
+
+      {/* Cargo scans (1.97.0): scan-risk banner, spicy cargo aboard, recent scans. During the approach takeover the
+          warning and the strip stay above it, as the NPC threat banner does; the list of scans waits. */}
+      <ScanWatchCard alertsOnly={takeover} />
 
       {takeover && approach.live ? (
         <ApproachTakeover live={approach.live} onPeek={() => setPeekRun(approach.live ? approach.live.runId : null)} />

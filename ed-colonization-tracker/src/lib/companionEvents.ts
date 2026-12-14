@@ -49,6 +49,8 @@ export function eventIcon(type: string): string {
     case 'nav_route_cleared': return '❌'; // red x
     case 'station_dock_summary': return '\u{1F3DB}'; // classical building
     case 'npc_threat': return '\u{1F6A8}'; // rotating red siren
+    case 'scan_risk': return '\u{1F6A8}'; // a scan may catch spicy cargo (1.97.0)
+    case 'scan_logged': return '\u{1F50E}'; // a scan of the ship, nothing flagged
     case 'colonization_threat': return '\u{1F6E1}\u{FE0F}'; // shield — encroachment on flagged ground
     case 'supercruise_exit': return '\u{1F6F0}️'; // satellite
     case 'map_worthy': return '\u{1F6F0}\u{FE0F}'; // worth probes (credits)
@@ -87,6 +89,8 @@ export function eventColor(type: string): string {
     case 'nav_route_cleared': return 'text-slate-400';
     case 'station_dock_summary': return 'text-blue-300';
     case 'npc_threat': return 'text-red-400';
+    case 'scan_risk': return 'text-red-400';
+    case 'scan_logged': return 'text-slate-400';
     case 'colonization_threat': return 'text-amber-400';
     case 'supercruise_exit': return 'text-cyan-400';
     default: return 'text-muted-foreground';
@@ -161,6 +165,12 @@ export function eventSummary(ev: CompanionEvent): string {
       return `Route plotted: ${ev.hops} hops → ${ev.destination} (visited ${ev.visitedCount}/${ev.hops}, Spansh ${ev.spanshCached}/${ev.hops})`;
     case 'npc_threat':
       return `\u{1F6A8} ${ev.from}: "${ev.message}"`;
+    case 'scan_risk':
+      return ev.phase === 'scanned' ? `Cargo scanned with ${ev.summary}`
+        : ev.phase === 'scan_text' ? `Scan may be starting (${ev.from}) with ${ev.summary}`
+        : `Spicy cargo aboard: ${ev.summary} · ${ev.trigger}`;
+    case 'scan_logged':
+      return `${ev.scanType} scan${ev.station ? ` at ${ev.station}` : ev.system ? ` in ${ev.system}` : ''}${ev.cargoKnown ? ' · nothing flagged in the hold' : ''}`;
     case 'supercruise_exit':
       return `Dropped at ${ev.body}`;
     case 'station_dock_summary': {

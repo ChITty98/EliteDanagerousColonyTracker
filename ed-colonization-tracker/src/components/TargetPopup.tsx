@@ -40,7 +40,7 @@ interface TargetEvent {
 // would never leave the screen. Per-tonne credits go to the MiningTicker HUD instead. What's listed
 // here is the genuinely interruption-worthy set.
 const HEADLINE_TYPES = [
-  'first_footfall', 'score_update', 'npc_threat', 'station_dock_summary',
+  'first_footfall', 'score_update', 'npc_threat', 'station_dock_summary', 'scan_risk',
   'mining_target', 'mining_prospect', 'mining_milestone',
   'mining_stall', 'mining_cargo', 'mining_cold', 'mining_ring', 'mining_unmapped',
 ] as const;

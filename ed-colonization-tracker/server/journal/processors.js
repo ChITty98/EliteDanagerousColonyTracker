@@ -55,6 +55,7 @@ import { ingestTradeBatch } from './tradeLedger.js';
 import { ingestArrivalEvents } from './arrival.js';
 import { ingestOnFootBatch } from './onFoot.js';
 import { ingestDaylightBatch } from './daylight.js';
+import { ingestScanWatchBatch } from './scanWatch.js';
 import {
   isFleetCarrier,
   isFleetCarrierCallsign,
@@ -261,6 +262,9 @@ export function processNewEvents(parsed, deps) {
   try { ingestOnFootBatch(parsed); } catch (e) { console.error('[OnFoot] event error:', e && e.message); }
   // Light or dark (1.95.0) takes every batch too: a body scanned or a place approached with the exe closed still was.
   try { ingestDaylightBatch(parsed); } catch (e) { console.error('[Daylight] event error:', e && e.message); }
+  // Cargo scans and spicy cargo (1.97.0): a catch-up batch updates what is known (missions, illegal-goods sales, scans)
+  // and warns of nothing; a live one warns on approach while the hold carries something spicy, and after a cargo scan.
+  try { ingestScanWatchBatch(parsed); } catch (e) { console.error('[ScanWatch] event error:', e && e.message); }
   // The add-on game's real run (1.69.0) is handed every raw line too, a catch-up batch included: a dock made or a
   // mission completed with the exe closed still happened. It keeps its own save and reads nothing of the state above.
   try { if (deps.lepusFeed) deps.lepusFeed(parsed.allEvents || []); } catch (e) { console.error('[Lepus] journal error:', e && e.message); }

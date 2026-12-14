@@ -13,6 +13,7 @@ import path from 'node:path';
 import { runCopilot } from './copilot.js';
 import { setNavDestination } from './copilotContext.js';
 import { setNavLock } from '../journal/navLock.js';
+import { noteStatusFlags } from '../journal/scanWatch.js';
 
 // ED Status.json Flags bit positions.
 const FLAGS = {
@@ -52,6 +53,8 @@ export function pollStatus(journalDir, deps) {
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return; }
   const flags = typeof data.Flags === 'number' ? data.Flags : 0;
   const flags2 = typeof data.Flags2 === 'number' ? data.Flags2 : 0;
+  // Is there a "being scanned" bit? The scan probe records undocumented Flags2 bits as they change (1.94.0).
+  noteStatusFlags(flags, flags2);
   const pips = Array.isArray(data.Pips) ? data.Pips : null;
   const sysPips = pips ? pips[0] : null; // half-pips, 0..8 (8 = full 4 pips to SYS)
   // Nav-locked destination (the target we're cruising to) → lets the arrival beat tell a CARRIER

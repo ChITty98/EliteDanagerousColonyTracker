@@ -2,6 +2,15 @@
 
 All notable changes to ED Colony Architect (named ED Colony Tracker through v1.33.0).
 
+## [1.94.0] — 2026-12-14
+
+### Added — Cargo scans: a warning while spicy cargo is aboard
+- **What the game lets the app know.** The journal writes `Scanned` only when a scan has finished (Frontier's Journal Manual: the "Scan Detected" warning is at the start of the scan, the journal line at the end). So the scan itself cannot be warned about from the journal. What can: the moments a scan tends to start.
+- **"Spicy" is only what the journal shows:** goods the cargo file marks stolen, cargo for a mission whose name says Smuggle, and goods you have sold before with the market calling them illegal. Sold as illegal in the system you are in is a strong sign; sold as illegal elsewhere is only a hint, because legality depends on who runs the system.
+- **While spicy cargo is aboard,** a red banner on the 2nd Screen and the pop-up on any tab, and a line on the in-game overlay, when you request docking, enter a station's no-fire zone, or an NPC announces a scan (`..._OnStartScanCargo` and other scan lines). The same again after a cargo scan that caught it. The 2nd Screen also keeps a strip up for as long as spicy cargo is aboard.
+- **Scans of your ship** are listed on the 2nd Screen. A scan seen live is kept in `scan-log.jsonl` beside the app with the hold as it was; scans from before are rebuilt from the journals at every start, with the place but not the hold. `GET /api/scan-watch` gives the same.
+- **Is there a "being scanned" flag?** Not in the documented status file. Law & Disorder may have added one, so the server terminal now prints `[ScanProbe]` lines: any undocumented Flags2 bit that changes, and, at each scan, which of them changed in the minute before. If one turns out to mark a scan in progress, the warning can come from the scan itself.
+
 ## [1.92.0] — 2026-12-11
 
 ### Added — On Foot: terminal key codes with the co-pilot off

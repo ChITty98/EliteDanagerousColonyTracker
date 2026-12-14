@@ -104,6 +104,8 @@ import {
   addPin, removePin, depotShotFiles as surfaceDepotShotFiles, isInSrvNow,
 } from './server/journal/surfaceMining.js';
 import { initApproach, getApproachTargets, getApproachRuns, getLiveApproach } from './server/journal/approach.js';
+// Cargo scans and spicy cargo (1.94.0).
+import { initScanWatch, rebuildScanWatch, scanWatchSnapshot } from './server/journal/scanWatch.js';
 // On-foot work (1.66.0): the pickup list and the log of every time on the ground. The walked track is the surface tracker's.
 import { initOnFoot, rebuildOnFoot, onFootSnapshot, onFootVisit, onFootLive, touchOnFoot, setOnFootTarget, backpackCount } from './server/journal/onFoot.js';
 import { initFootHealth, setFootHealthSettings, runFootHealthTest, stopFootHealth } from './server/journal/footHealth.js';
@@ -1370,6 +1372,12 @@ const server = http.createServer((req, res) => {
   // The add-on game answers its own requests (1.65.0).
   if (pathname.startsWith('/api/lepus/') && lepusApi.handle(req, res, url)) return;
 
+  // Cargo scans (1.94.0): spicy cargo aboard now, and the scans on record with the hold at the time.
+  if (pathname === '/api/scan-watch' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(scanWatchSnapshot()));
+    return;
+  }
   // On-foot work (1.66.0): the pickup list, the log of every time on the ground, and the target the commander picked.
   if (pathname === '/api/onfoot' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
@@ -4040,6 +4048,8 @@ server.listen(PORT, '0.0.0.0', () => {
     // Key codes read off settlement terminals (1.91.0), kept beside the app.
     { const t = initTerminals(APP_DIR); console.log(t.readable ? `[Terminals] key codes on file for ${t.settlements} settlement(s)` : '[Terminals] settlement-terminals.json could not be read: it is left as it is, and nothing new is kept'); }
     { const o = initOnFoot(APP_DIR, jd, { broadcastEvent, sendOverlay: sendOverlayMessage, track: trackBetween, liveRadius: liveBodyRadius, codes: terminalsAt, position: livePosition }); console.log(`[OnFoot] ${o.kinds} kind(s) of item held${o.target ? `, working toward ${o.target}` : ', no target picked'}`); }
+    // Cargo scans (1.94.0): the hold from Cargo.json, and the live scans kept in scan-log.jsonl beside the app.
+    { const sw = initScanWatch(APP_DIR, jd, { broadcastEvent, sendOverlay: sendOverlayMessage }); console.log(`[ScanWatch] ${sw.cargoKnown ? 'hold read' : 'hold not read yet'}, ${sw.scans} live scan(s) on file`); }
     // Approach recorder: samples Status.json once a second while a descent is open, nothing otherwise.
     { const a = initApproach(APP_DIR, jd, { broadcastEvent, sendOverlay: sendOverlayMessage, applyStatePatch, readState: readStateFile }); console.log(`[Approach] ${a.runs} run(s) on file at ${a.targets} target(s)`); }
     // On-foot health warning (1.86.0): reads the status file four times a second while on foot outside the social
@@ -4132,6 +4142,12 @@ setInterval(() => { sampleMarketHistory().catch(() => {}); }, 6 * 3600e3).unref(
         const of = rebuildOnFoot(listJournalFiles(jd));
         console.log(`[OnFoot] ${of.visits} time(s) on the ground and ${of.missions} on-foot mission(s) in ${of.files} journal(s)${of.open ? ', on foot now' : ''}`);
       } catch (e) { console.error('[OnFoot] rebuild failed:', e && e.message); }
+
+      // Cargo scans (1.94.0): illegal-goods sales, active missions and past scans, from every journal at every start.
+      try {
+        const sw = rebuildScanWatch(listJournalFiles(jd));
+        console.log(`[ScanWatch] ${sw.scans} scan(s) on record, ${sw.illegal} commodit${sw.illegal === 1 ? 'y' : 'ies'} sold as illegal somewhere, ${sw.smuggle} smuggling mission(s) open`);
+      } catch (e) { console.error('[ScanWatch] rebuild failed:', e && e.message); }
     }, 4000).unref?.();
   } catch (e) {
     console.error('[Mining] init failed:', e && e.message);

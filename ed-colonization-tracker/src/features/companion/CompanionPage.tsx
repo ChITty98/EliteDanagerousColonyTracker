@@ -5,6 +5,7 @@ import { sseSubscribe, sseBusStatus } from '@/services/sseBus';
 import { SightingCard } from './SightingCard';
 import { ChecklistCard } from './ChecklistCard';
 import { OnFootCard } from './OnFootCard';
+import { ScanWatchCard } from './ScanWatchCard';
 import { DomainTasksCard } from './DomainTasksCard';
 import { ArrivalBriefingCard, useArrivalBriefing } from './ArrivalBriefingCard';
 import {
@@ -173,7 +174,7 @@ export function CompanionPage() {
 
     // Catch-all for other event types we want in the live feed but don't
     // process specially (contribution / fc_jump_scheduled / scan_highlight / etc.)
-    const FEED_ONLY_TYPES = ['contribution', 'fc_jump_scheduled', 'fc_jump_cancelled', 'fc_space_update', 'scan_highlight', 'first_footfall', 'fss_complete', 'sc_drop', 'supercruise_exit', 'companion_action', 'carrier_jump', 'carrier_cargo_updated', 'ship_cargo', 'market_snapshot_updated', 'map_worthy', 'sighting_recorded', 'screenshot_saved'];
+    const FEED_ONLY_TYPES = ['contribution', 'fc_jump_scheduled', 'fc_jump_cancelled', 'fc_space_update', 'scan_highlight', 'first_footfall', 'fss_complete', 'sc_drop', 'supercruise_exit', 'companion_action', 'carrier_jump', 'carrier_cargo_updated', 'ship_cargo', 'market_snapshot_updated', 'map_worthy', 'sighting_recorded', 'screenshot_saved', 'scan_risk', 'scan_logged'];
     for (const type of FEED_ONLY_TYPES) {
       unsubs.push(sseSubscribe(type, (ev) => {
         setEvents((prev) => [ev as CompanionEvent, ...prev].slice(0, 50));
@@ -419,6 +420,9 @@ export function CompanionPage() {
           <style>{`@keyframes threat-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); } 50% { box-shadow: 0 0 16px 4px rgba(239,68,68,0.8); } }`}</style>
         </div>
       )}
+
+      {/* Cargo scans (1.94.0): scan-risk banner, spicy cargo aboard, recent scans */}
+      <ScanWatchCard />
 
       {/* Target Alert — persistent banner for the most recent FSDTarget */}
       {lastTarget && (

@@ -54,6 +54,7 @@ import { ingestApproachEvents } from './approach.js';
 import { ingestTradeBatch } from './tradeLedger.js';
 import { ingestArrivalEvents } from './arrival.js';
 import { ingestOnFootBatch } from './onFoot.js';
+import { ingestScanWatchBatch } from './scanWatch.js';
 import {
   isFleetCarrier,
   isFleetCarrierCallsign,
@@ -258,6 +259,9 @@ export function processNewEvents(parsed, deps) {
   // On-foot work (1.66.0) takes every batch too: a visit made with the exe closed still happened. It is the module
   // that keeps a catch-up batch off the overlay and out of the backpack count.
   try { ingestOnFootBatch(parsed); } catch (e) { console.error('[OnFoot] event error:', e && e.message); }
+  // Cargo scans and spicy cargo (1.94.0): a catch-up batch updates what is known (missions, illegal-goods sales, scans)
+  // and warns of nothing; a live one warns on approach while the hold carries something spicy, and after a cargo scan.
+  try { ingestScanWatchBatch(parsed); } catch (e) { console.error('[ScanWatch] event error:', e && e.message); }
   // The add-on game's real run (1.69.0) is handed every raw line too, a catch-up batch included: a dock made or a
   // mission completed with the exe closed still happened. It keeps its own save and reads nothing of the state above.
   try { if (deps.lepusFeed) deps.lepusFeed(parsed.allEvents || []); } catch (e) { console.error('[Lepus] journal error:', e && e.message); }

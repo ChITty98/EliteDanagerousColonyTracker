@@ -102,3 +102,6 @@ approach-runs.jsonl
 
 # journal watcher position — holds the local journal folder path, never committed
 journal-position.json
+
+# cargo scans with the hold at the time (1.94.0) — commander data, never committed
+scan-log.jsonl

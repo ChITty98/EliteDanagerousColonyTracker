@@ -6,6 +6,13 @@ All notable changes to ED Colony Architect (named ED Colony Tracker through v1.3
 
 Changes written in other sessions and brought in together. Each was numbered 1.93.0 or 1.94.0 where it was written, numbers this log had already given to other things, so they are 1.97.0 here.
 
+### Added — 2nd Screen: the approach takes over the Companion
+- **While an approach run is in progress the Companion page gives itself to it,** from the moment the run opens until the dock, the touchdown or the run is dropped. Fed by the same recorder and events as the Approach page; nothing new is worked out.
+- **On it, large enough to read at a glance:** the coach's word (ON TRACK, DECREASE SPEED, ENTRY HOT and the rest) coloured by what it asks, the rest of the coach line under it, and six figures: distance to the target, altitude with the slope, closing speed, the HUD countdown, the time from 100 km (run-up before the gate), and ahead or behind your shortest run there. Under them, your height against the shortest run's line at that distance, the pad once DockingGranted gives one, and a strip of the run's phases with the current one lit.
+- **Only the NPC threat banner stays above it.** "Show companion" brings the usual cards back for the rest of that run, with the approach pinned as one line at the top; tapping the line returns to it. The next run takes the page again.
+- **When the run closes,** a line stands for 20 seconds with where you docked or touched down, the time from 100 km and the shortest run there (or "new shortest run", or "not counted"). A run dropped by leaving the body, jumping or reloading just gives the page back.
+- **A page opened mid-run, or a reconnect,** asks the server for the run in progress, so the takeover starts or ends correctly. A run not heard of for 90 seconds is let go.
+
 ### Changed — Dark Lepus: the Copperhead replaces the Type-8 Transporter
 - **The second tier's smuggler hull is the Copperhead,** Faulcon DeLacy's medium smuggling ship from update 4.5, in place of the Type-8 Transporter, a cargo hauler. Each tier still has a general, a battle and a smuggler hull, twelve in all.
 - **It seats three** (a pilot and two multicrew seats, per a third-party first look; Frontier's own page has not been checked). The Type-8 seated one. Same tier and role, so its price, its berth and its nickname pool are as the Type-8's were.

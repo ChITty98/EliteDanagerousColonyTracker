@@ -9,6 +9,26 @@ interface FaqItem {
 const faqItems: FaqItem[] = [
   {
     category: 'Surface Mining',
+    question: 'Why does the Companion page turn into the approach?',
+    answer: (
+      <>
+        <p>
+          While an approach run is in progress (1.97.0) the Companion page shows the run in place of its usual
+          cards: the coach&rsquo;s word, the distance to the target, altitude, closing speed, the HUD countdown,
+          the time from 100 km and how far ahead or behind your shortest run there you are, the pad once it is
+          granted, and the run&rsquo;s phases. The NPC threat banner still shows above it.
+        </p>
+        <p className="mt-2">
+          <strong>Show companion</strong> brings the usual cards back for the rest of that run, with the
+          approach as one line at the top; tap that line to go back. The page returns to normal by itself at the
+          dock or touchdown, with a line for 20 seconds saying how the run went, or straight away when the run
+          is dropped (leaving the body, a jump, a reload).
+        </p>
+      </>
+    ),
+  },
+  {
+    category: 'Surface Mining',
     question: 'What does the Approach page measure?',
     answer: (
       <>

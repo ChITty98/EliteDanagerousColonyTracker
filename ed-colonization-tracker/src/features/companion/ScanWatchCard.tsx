@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sseSubscribe } from '@/services/sseBus';
+import { scanAlertLine } from './scanWords';
 
 /**
  * Cargo scans and spicy cargo (1.97.0) on the 2nd Screen (server/journal/scanWatch.js).
@@ -76,10 +77,7 @@ export function ScanWatchCard({ alertsOnly = false }: { alertsOnly?: boolean } =
                   : 'Spicy cargo aboard'}
               </div>
               <div className="text-base font-bold text-red-100">{alert.summary}</div>
-              <div className="text-sm text-red-200 mt-0.5">
-                {alert.phase === 'scan_text' && alert.from ? `${alert.from}: "${alert.message}"` : alert.trigger}
-                {alert.station ? ` · ${alert.station}` : ''}
-              </div>
+              {scanAlertLine(alert) ? <div className="text-sm text-red-200 mt-0.5" data-testid="scan-alert-line">{scanAlertLine(alert)}</div> : null}
               {alert.items.length > 2 && (
                 <div className="text-xs text-red-200/80 mt-1">{alert.items.map((i) => `${i.count} t ${i.name}`).join(', ')}</div>
               )}

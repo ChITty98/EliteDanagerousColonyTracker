@@ -673,11 +673,12 @@ export const MEDICAL = { bayDocks: [null, 6, 4, 2] };                         //
 export const INTEL = {
   // A dock's actions. Sending teams is one action, however many go from that dock (1.83.0).
   offers: [3, 4, 5, 5], roster: [3, 4, 5, 6], actionsPerDock: [1, 1, 1, 2],
-  // How often new mission opportunities come up at a dock at the bay that counts, by the track's level (1.74.0, the
-  // commander's idea: the track brings work more often). Unused ones lapse when the day turns. PLACEHOLDER: measured
-  // at their pace before it was settled.
-  newWork: [1 / 3, 1 / 2, 2 / 3, 1],
-  newWorkWords: ['now and then', 'often', 'usually', 'at every dock'],
+  // How often new mission opportunities come up at a dock at the bay that counts, by the track's level. At every dock,
+  // whatever the level (1.97.2, the commander's call: the bay is not on every sourcing run, and one dock in three at
+  // the track's start left agents with nothing to do). From 1.74.0 it was a third, a half and two thirds, and every
+  // dock at the top. Unused ones lapse when the day turns.
+  newWork: [1, 1, 1, 1],
+  newWorkWords: ['at every dock', 'at every dock', 'at every dock', 'at every dock'],
 };
 export const RUNNERS = [0, 1, 2, 2];                                          // Operation Runners owned, by the ships track's level
 export const CLEAN_FASTER = [0, 0, 1, 1];                                     // ticks off a top-tier hull's title cleaning, by maintenance

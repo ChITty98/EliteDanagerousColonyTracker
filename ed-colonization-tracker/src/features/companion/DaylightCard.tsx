@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { sseSubscribe } from '@/services/sseBus';
-import { estimateWords, markWords, type DaylightEstimate, type LightKind } from './daylightWords';
+import { estimateWords, markWords, hereWords, type DaylightEstimate, type LightKind } from './daylightWords';
 
 // Light or dark (1.95.0): two buttons on the 2nd Screen, shown whenever the game gives a position on a body. A tap
 // keeps the time, the body and the position from the game's status file: nothing is typed and nothing is asked of
 // anything outside the app. The shapes mirror daylightSnapshot() in server/journal/daylight.js.
+//
+// Light and dark belong to a place, never to a body: an installation on the lit side and one on the dark side of the
+// same body are both true at once. Every line here is about the place the commander is at, and the body is named
+// only as where that place is. (1.97.1: the card had read "Light or dark on 2 f", as if a body were one thing.)
 
 interface Missing { id: number; kind: string; name: string | null }
 interface Here extends DaylightEstimate {
   body: string; short: string; lat: number; lon: number; altitude: number | null; canMark: boolean;
+  /** The surface place on file the commander is at; null away from every one of them. */
+  place?: string | null;
   missing: Missing[]; dayHours: number | null; marksOnBody: number; marksLeftOut: number;
 }
 interface Place extends DaylightEstimate { marketId: number; name: string | null; body: string }
@@ -37,7 +43,7 @@ function whyWords(h: Here): string {
       return `No estimate yet: the orbit of ${what} is not on file. A full scan of the system gives it.`;
     }
     case 'pole': return 'Too near a pole to call.';
-    default: return n === 0 ? `No marks on ${h.short} yet.` : `Not known yet from ${n} mark${n === 1 ? '' : 's'} on ${h.short}.`;
+    default: return n === 0 ? `Not known here yet · no marks on ${h.short} so far.` : `Not known here yet · ${n} mark${n === 1 ? '' : 's'} on ${h.short} so far.`;
   }
 }
 
@@ -84,8 +90,8 @@ export function DaylightCard() {
   return (
     <div className="bg-card border border-sky-500/30 rounded-lg px-4 py-3 mb-4">
       <div className="flex items-baseline gap-2 mb-2">
-        <h3 className="text-sm font-semibold text-sky-300">{'☀'} Light or dark</h3>
-        <span className="text-xs text-muted-foreground truncate">{h ? `on ${h.short}` : data.system}</span>
+        <h3 className="text-sm font-semibold text-sky-300 shrink-0">{'☀'} {h ? 'Light or dark here' : 'Light or dark'}</h3>
+        <span className="text-xs text-muted-foreground truncate" data-testid="daylight-where">{h ? hereWords(h) : data.system}</span>
         {data.places.length > 0 && (
           <button onClick={() => setOpen((v) => !v)} className="ml-auto text-xs text-muted-foreground hover:text-foreground shrink-0">
             {open ? 'hide places' : `${data.places.length} place${data.places.length === 1 ? '' : 's'}`}

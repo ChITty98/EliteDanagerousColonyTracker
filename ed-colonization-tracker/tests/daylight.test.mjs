@@ -10,6 +10,7 @@ import {
   daylightDiagnostics, daylightHeld, MARKS_FILE, MARK_MAX_ALT_M, SLIP_MS,
 } from '../server/journal/daylight.js';
 import { buildArrivalBriefing } from '../server/journal/arrivalBriefing.js';
+import { hereWords } from '../src/features/companion/daylightWords.ts';
 
 const SYS = 'Fixture System';
 const ADDRESS = 123456789;
@@ -116,6 +117,36 @@ describe('light or dark: the store', () => {
     expect(s.places.map((p) => p.name)).toEqual(['Fixture Forge', 'Fixture Lodge']);
     expect(s.places[0]).toMatchObject({ marketId: 9000000001, body: '1', state: 'unknown', last: { kind: 'dark' } });
     expect(s.places[1].last).toBeNull();
+  });
+
+  // 1.97.1. Light and dark belong to a place, never to a body: one side of a body is lit while the other is not.
+  it('the card is told which place the commander is at, on which body; away from every place it is told none', () => {
+    read();
+    // Within half a degree of Fixture Forge (0, 20).
+    pos = { lat: 0.2, lon: 20.3, body: `${SYS} 1`, radius: 2.0e6, altitude: 0 };
+    expect(daylightSnapshot(NOW).here).toMatchObject({ short: '1', place: 'Fixture Forge' });
+    expect(hereWords(daylightSnapshot(NOW).here)).toBe('Fixture Forge · 1');
+    // The other place on the same body, a quarter of the way round it: its own name.
+    pos = { ...pos, lat: 0, lon: 110 };
+    expect(daylightSnapshot(NOW).here.place).toBe('Fixture Lodge');
+    // Away from every place on file.
+    pos = { ...pos, lat: 30, lon: 60 };
+    expect(daylightSnapshot(NOW).here.place).toBeNull();
+    expect(hereWords(daylightSnapshot(NOW).here)).toBe('your position on 1');
+    // Another body, at the latitude and longitude of a place on the first: not that place.
+    pos = { lat: 0, lon: 20, body: `${SYS} 2 a`, radius: 1.0e6, altitude: 0 };
+    expect(daylightSnapshot(NOW).here.place).toBeNull();
+    pos = { ...pos, lat: 5, lon: -30 };
+    expect(hereWords(daylightSnapshot(NOW).here)).toBe('Fixture Outpost · 2 a');
+  });
+
+  it('between two places on file, the nearer one is named', () => {
+    read();
+    ingestDaylightBatch({ allEvents: [{ event: 'ApproachSettlement', Name: 'Fixture Annex', MarketID: 9000000004, SystemAddress: ADDRESS, BodyID: 3, BodyName: `${SYS} 1`, Latitude: 0, Longitude: 20.6 }] });
+    pos = { lat: 0, lon: 20.2, body: `${SYS} 1`, radius: 2.0e6, altitude: 0 };
+    expect(daylightSnapshot(NOW).here.place).toBe('Fixture Forge');
+    pos = { ...pos, lon: 20.5 };
+    expect(daylightSnapshot(NOW).here.place).toBe('Fixture Annex');
   });
 
   it('too high above the ground, the card says a mark cannot be made', () => {

@@ -38,8 +38,9 @@
 //   1. A place seen both light and dark means the light moves. (A body that keeps one face to its star can show a
 //      place near the edge of its dark both ways too: the star nods in its sky as the body goes round. So a light
 //      that never moves and one that does can both hold such marks.) Once one place has been marked both ways from
-//      the ground, the ways in which the light moves are taken and "the light never moves" is let go, unless it
-//      holds the marks plainly better: by more than one mark and more than STILL_LEAN of them. Then it comes back.
+//      the ground (any light mark and any dark mark there, whatever was marked between them), the ways in which the
+//      light moves are taken and "the light never moves" is let go, unless it holds the marks plainly better: by
+//      more than one mark and more than STILL_LEAN of them. Then it comes back.
 //   2. While "the light never moves" is kept, a place that was marked is what it was marked.
 //   3. The eye does not go back on itself. A light mark and then a dark one at one place, less than half a turn
 //      apart, are a sunset seen, and not a dawn in which the commander first said light and then said dark. That
@@ -335,6 +336,28 @@ function pairsOf(list) {
 }
 
 /**
+ * Rule 1's question: has one place been marked both light and dark from the ground? Any light mark and any dark mark
+ * there count, whatever was marked between them: two marks made from up high can differ by their height alone, so the
+ * ground between the two and the height each was made from must together stay under SAME_SUN_DEG.
+ *
+ * (1.97.1. Before, only marks next to each other in time were compared. A tap from 2,900 m between a light mark and
+ * two dark marks made on the ground hid that the place had been seen both ways.)
+ */
+function seenBothWays(list) {
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    if (a.dip >= SAME_SUN_DEG) continue;
+    for (let j = i + 1; j < list.length; j++) {
+      const b = list[j];
+      if (a.light === b.light || a.dip + b.dip >= SAME_SUN_DEG) continue;
+      if (Math.abs(a.lat - b.lat) >= SAME_SUN_DEG) continue; // further apart than that along the ground whatever the longitudes
+      if (degreesApart(a, b) + a.dip + b.dip < SAME_SUN_DEG) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Under one way: for each height the sun could have, the longitudes it can be over at `ref`, given the marks,
  * newest first. A mark that would leave nothing at any height is left out and counted.
  */
@@ -467,8 +490,7 @@ export function fitMarks(hyps, marks) {
   if (!list.length) return null;
   for (const m of list) { const phi = Math.max(-89.999, Math.min(89.999, m.lat)) / DEG; m.sp = Math.sin(phi); m.cp = Math.cos(phi); }
   const pairs = pairsOf(list);
-  // Seen both ways from the ground: two marks made from up high can differ by their height alone.
-  const flipped = pairs.some((p) => p.loose < SAME_SUN_DEG);
+  const flipped = seenBothWays(list);
   const ref = list[0].t;
   const fits = hyps.map((h) => fit(h, list, pairs, ref));
   const least = Math.min(...fits.map((f) => f.skipped));

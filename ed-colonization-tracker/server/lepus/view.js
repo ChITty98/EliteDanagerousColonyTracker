@@ -362,7 +362,7 @@ export function view(s, { debug = false } = {}) {
   else if (s.bay.closed) board.reason = CLOSED;
   else if (!atBay(s)) board.reason = 'Dock at Bay 42a to see the board.';
   else if (s.bay.actionsLeft <= 0 && !board.sending) board.reason = gateReason(s);
-  else if (!s.board) board.reason = s.agents.length ? `No mission opportunities right now. New ones come up ${R.INTEL.newWorkWords[lvl(s, 'intel')]} at a dock here, and lapse when the day turns.` : 'No agents yet. Candidates approach you at docks, on every other one at most.';
+  else if (!s.board) board.reason = s.agents.length ? `No mission opportunities right now. New ones come up ${R.INTEL.newWorkWords[lvl(s, 'intel')]} here, and lapse when the day turns.` : 'No agents yet. Candidates approach you at docks, on every other one at most.';
   else board.offers = s.board.offers.map(offerView);
 
   let candidate = null;

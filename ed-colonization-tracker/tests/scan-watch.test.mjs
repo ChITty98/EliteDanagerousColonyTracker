@@ -8,6 +8,7 @@ import {
   itemSymbol, cargoFromEvent, isScanText, isNoFireZoneEntry, assessCargo, summarise, createScanWatch,
   initScanWatch, ingestScanWatchBatch, rebuildScanWatch, scanWatchSnapshot, noteStatusFlags, _resetScanWatchForTest,
 } from '../server/journal/scanWatch.js';
+import { scanAlertLine } from '../src/features/companion/scanWords.ts';
 
 const T = (hms) => `2026-12-13T${hms}Z`;
 const SYS = 'Fixture System';
@@ -269,5 +270,28 @@ describe('the module: files, hooks and the status probe', () => {
     const rec = scanWatchSnapshot().scans[0];
     expect(rec.probe).toEqual([{ bit: 23, on: true, at: new Date(at - 20_000).toISOString() }]);
     expect(scanWatchSnapshot().probe.map((p) => [p.bit, p.on])).toEqual([[23, false], [23, true]]);
+  });
+});
+
+// 1.97.1 — the line under the warning's summary on the 2nd Screen (src/features/companion/scanWords.ts).
+describe('the warning\'s second line', () => {
+  it('what set it off, then the station', () => {
+    expect(scanAlertLine({ phase: 'approach', trigger: 'docking request: scans can start on the approach', station: 'Fixture Forge' }))
+      .toBe('docking request: scans can start on the approach · Fixture Forge');
+    expect(scanAlertLine({ phase: 'nfz', trigger: 'entering the no-fire zone: scans can start here', station: null }))
+      .toBe('entering the no-fire zone: scans can start here');
+  });
+
+  it('a finished scan carries no trigger: the station stands alone, with no dot before it', () => {
+    expect(scanAlertLine({ phase: 'scanned', station: 'Fixture Forge' })).toBe('Fixture Forge');
+    expect(scanAlertLine({ phase: 'scanned', station: null })).toBe('');
+    expect(scanAlertLine({ phase: 'scanned', trigger: '  ', station: 'Fixture Forge' })).toBe('Fixture Forge');
+  });
+
+  it('an NPC announcing a scan is quoted in place of the trigger', () => {
+    expect(scanAlertLine({ phase: 'scan_text', trigger: 'an NPC is announcing a scan', from: 'Fixture Patrol', message: 'Prepare to be scanned.', station: null }))
+      .toBe('Fixture Patrol: "Prepare to be scanned."');
+    expect(scanAlertLine({ phase: 'scan_text', trigger: 'an NPC is announcing a scan', from: null, message: null, station: 'Fixture Forge' }))
+      .toBe('an NPC is announcing a scan · Fixture Forge');
   });
 });

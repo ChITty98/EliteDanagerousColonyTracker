@@ -494,5 +494,30 @@ describe('the season, marks from up high, and a light that never moves', () => {
       expect(fitted.flipped).toBe(false);
       expect(fitted.kept.some((f) => f.h.still)).toBe(true);
     });
+
+    // 1.97.1, from the commander's own marks at one place: light on the ground, then half a day later dark from
+    // 2,900 m on the way down and dark twice on the ground. Only marks next to each other in time were compared, so the
+    // one pair of opposite kinds was ground against height, and height alone can make that difference.
+    it('a mark from up high between a light and a dark mark on the ground does not hide the place seen both ways', () => {
+      const HOUR = 3600000;
+      const ground = (kind, t) => ({ at: t, lat: EDGE.lat, lon: EDGE.lon, kind });
+      const high = (kind, t) => ({ at: t, lat: EDGE.lat, lon: EDGE.lon, kind, altitude: 2900, radius: 2.9e6 });
+      const marks = [ground('light', T0), high('dark', T0 + 12.5 * HOUR), ground('dark', T0 + 12.5 * HOUR + 120000), ground('dark', T0 + 14.4 * HOUR)];
+      const fitted = fitMarks(ways(), marks);
+      expect(fitted.flipped).toBe(true);
+      expect(fitted.kept.length).toBeGreaterThan(0);
+      expect(fitted.kept.every((f) => !f.h.still)).toBe(true);
+      // The light mark and the tap from up high alone are still not a place seen both ways.
+      const two = fitMarks(ways(), marks.slice(0, 2));
+      expect(two.flipped).toBe(false);
+      expect(two.kept.some((f) => f.h.still)).toBe(true);
+    });
+
+    it('light at one place and dark at another on the same body is not a place seen both ways', () => {
+      // One side of a body is lit while the other is not: two places, one of each, say nothing of the light moving.
+      const fitted = fitMarks(ways(), [{ at: T0, lat: NOON.lat, lon: NOON.lon, kind: 'light' }, { at: T0 + 60000, lat: FAR.lat, lon: FAR.lon, kind: 'dark' }]);
+      expect(fitted.flipped).toBe(false);
+      expect(fitted.kept.some((f) => f.h.still)).toBe(true);
+    });
   });
 });

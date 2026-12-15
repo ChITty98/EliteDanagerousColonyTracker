@@ -2,6 +2,29 @@
 
 All notable changes to ED Colony Architect (named ED Colony Tracker through v1.33.0).
 
+## [1.97.2] — 2026-12-14
+
+### Changed — Dark Lepus: new work at every dock at the bay
+- **New mission opportunities come up at every dock at the bay that counts**, whatever the Intel and roster track's level (your call: the bay is not on every sourcing run, and one dock in three at the track's start left agents with nothing to do). Before, they came up by chance: now and then at the track's start, often at its first level, usually at its second, and at every dock only at its top. A dock within 5 minutes of play time of the last one that counted still does not count, the Board still stays as it is until a team is sent or it is passed on, and what nobody took up still lapses when the day turns.
+- The Intel and roster track still brings more at a time (4, then 5), a bigger roster (4, 5, then 6) and, at its top, two actions a dock. Its lines on the Bay 42a tab and the Board's line when nothing is up say "at every dock"; the FAQ and the README say the same.
+- `INTEL.newWork` is every dock at every level in rules.js, so no dice are drawn for it; `tests/lepus-board.test.mjs` covers it. Saves are unchanged.
+
+## [1.97.1] — 2026-12-14
+
+### Changed — 2nd Screen: the approach graph on the takeover
+- **The Approach page's graph now leads the Companion's approach takeover:** altitude against distance to the target on log axes, the run so far coloured by phase with the ship at its head and a dot at each mark, the shortest clean run there dashed, the envelope of the clean runs shaded, and the glide corridor. The lettering is larger than on the Approach page and every other tick is named, for reading at arm's length. On a first visit there is nothing on file to compare with, and the run is drawn alone.
+- **The six tiles of figures became one line under the graph:** distance to the target, altitude, the HUD countdown, and ahead or behind the shortest run (with the other hull's name when the shortest run there was flown in another ship). Slope, closing speed and the time from 100 km stay on the Approach page.
+- **The run keeps its fixes on the 2nd Screen:** the server's own list on load, on reconnect and when the port becomes known, and one more with each sample. What is on file at the port (the shortest run, the envelope, the corridor) is read once per run, from the route the Approach page reads.
+- **The port's name in the takeover's header** on a run that opened without one (a first visit, or no destination locked). When the recorder learns the port, the 2nd Screen now reads the run again. Before, the header showed only the body until the page was reloaded.
+- The Approach page draws the same graph from the same file (`SlopeChart.tsx`), and looks as it did.
+
+### Fixed — Light or dark
+- **The card names the place.** Light and dark belong to a place, never to a body: one side of a body is lit while the other is dark, so two installations on one body can be one in the light and one in the dark. The heading is now "Light or dark here" with the name of the place you are at and the body it is on ("Fixture Forge · 1"), or "your position on" the body when you are away from every place on file. It had read "Light or dark on 1", as if a body were one thing. The line under the buttons says "Not known here yet · 3 marks on 1 so far".
+- **A place marked both light and dark from the ground counts as such, whatever was marked there between.** Only marks next to each other in time were compared, so a tap made from up high between a light mark and later dark marks on the ground hid that the place had been seen both ways, and "the light never moves" stayed among the ways kept. Any light mark and any dark mark at one place now count, with the ground between them and the height each was made from still under half a degree of sun.
+
+### Fixed — Cargo scans
+- **No stray dot in the warning's second line.** After a finished scan the line began with " · " before the station's name. A dot now stands only between two parts that are both there.
+
 ## [1.97.0] — 2026-12-14
 
 Changes written in other sessions and brought in together. Each was numbered 1.93.0 or 1.94.0 where it was written, numbers this log had already given to other things, so they are 1.97.0 here.

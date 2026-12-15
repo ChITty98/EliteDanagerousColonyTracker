@@ -1,7 +1,7 @@
 // 1.97.0 — the Companion's approach takeover: which run holds the page, when it gives the page back, and the words it shows.
 import { describe, it, expect } from 'vitest';
 import {
-  reduceLiveApproach, initialLiveApproach, STALE_MS, FINISH_MS,
+  reduceLiveApproach, initialLiveApproach, STALE_MS, FINISH_MS, needsReread, referenceOf,
   coachParts, wordTone, vsShortest, lineReading, padOf, phaseSteps, finishLine, fmtDist, fmtAlt, fmtSpeed, fmtClock,
 } from '../src/lib/liveApproach.ts';
 
@@ -149,5 +149,118 @@ describe('the words', () => {
     expect(fmtSpeed(212)).toBe('212 m/s');
     expect(fmtClock(9.4)).toBe('0:09');
     expect(fmtClock(59.6)).toBe('1:00');
+  });
+});
+
+// 1.97.1 — the takeover draws the Approach page's graph, so the run keeps its fixes and where its marks fell.
+describe('the trace for the graph', () => {
+  it('a run that starts has no fixes; each sample adds one, and the same second is kept once', () => {
+    let s = run(initialLiveApproach, 'approach_start', { runId: 'r1', body: T.body, target: T });
+    expect(s.live.samples).toEqual([]);
+    s = run(s, 'approach_sample', fig({ t: 40, dist: 82000, alt: 31000, slope: 21, speed: 1450 }));
+    s = run(s, 'approach_sample', fig({ t: 41, dist: 80500, alt: 30400 }));
+    s = run(s, 'approach_sample', fig({ t: 41, dist: 80500, alt: 30400 }));
+    expect(s.live.samples).toEqual([
+      { t: 40, dist: 82000, alt: 31000, slope: 21, speed: 1450 },
+      { t: 41, dist: 80500, alt: 30400, slope: 21, speed: 1450 },
+    ]);
+  });
+
+  it('a fix with no distance yet is kept as it is', () => {
+    const s = run(initialLiveApproach, 'approach_sample', fig({ target: { rangeM: 250000, countdownS: 7 }, dist: null, slope: null, speed: null }));
+    expect(s.live.samples).toEqual([{ t: 40, dist: null, alt: 31000, slope: null, speed: null }]);
+  });
+
+  it('the server\'s list replaces the trace on load, on reconnect and on a re-read; samples then carry on from it', () => {
+    let s = run(initialLiveApproach, 'approach_sample', fig({ t: 40 }));
+    const list = [
+      { t: 38, at: 'x', lat: 1, lon: 2, alt: 33000, hdg: 90, radius: 2.9e6, dist: 86000, glide: false, sc: true, speed: 1500, slope: 19 },
+      { t: 39, alt: 32000, dist: 84000, speed: 1480, slope: 20 },
+      { alt: 5 }, // no time: not a fix
+    ];
+    s = reduceLiveApproach(s, { type: 'snapshot', live: { runId: 'r1', target: T, marks: [], samples: list, figures: fig() }, now: 1500 });
+    expect(s.live.samples).toEqual([
+      { t: 38, dist: 86000, alt: 33000, slope: 19, speed: 1500 },
+      { t: 39, dist: 84000, alt: 32000, slope: 20, speed: 1480 },
+    ]);
+    s = run(s, 'approach_sample', fig({ t: 40 }));
+    expect(s.live.samples.map((p) => p.t)).toEqual([38, 39, 40]);
+  });
+
+  it('an answer from a server that sends no list leaves the trace empty, not broken', () => {
+    const s = reduceLiveApproach(initialLiveApproach, { type: 'snapshot', live: { runId: 'r1', target: T, marks: [], figures: fig() }, now: 10 });
+    expect(s.live.samples).toEqual([]);
+  });
+
+  it('a mark keeps where it fell, when the recorder had a fix', () => {
+    let s = run(initialLiveApproach, 'approach_sample', fig());
+    s = run(s, 'approach_mark', { runId: 'r1', mark: { kind: 'glide_start', t: 60, at: 'x', dist: 41000, alt: 22000, speed: 2500, rangeM: 46000, countdownS: 9 } });
+    s = run(s, 'approach_mark', { runId: 'r1', mark: { kind: 'position_fix', t: 2, dist: null, alt: null } });
+    expect(s.live.marks).toEqual([{ kind: 'glide_start', t: 60, pad: null, dist: 41000, alt: 22000 }, { kind: 'position_fix', t: 2, pad: null }]);
+  });
+
+  it('a run that opens without a port: no sample names it, the target_known mark asks for a re-read, the re-read names it', () => {
+    let s = run(initialLiveApproach, 'approach_start', { runId: 'r1', body: T.body, target: null });
+    expect(s.live.target).toBeNull();
+    // The figures' own `target` is the entry to aim for (a range and a countdown), never the port.
+    const entry = { rangeM: 250000, countdownS: 7 };
+    s = run(s, 'approach_sample', fig({ target: entry, dist: null }));
+    expect(s.live.target).toBeNull();
+
+    const known = { runId: 'r1', mark: { kind: 'target_known', t: 44, dist: 61000, alt: 30000 } };
+    expect(needsReread('approach_mark', known)).toBe(true);
+    expect(needsReread('approach_mark', { runId: 'r1', mark: { kind: 'glide_start', t: 60 } })).toBe(false);
+    expect(needsReread('approach_sample', fig())).toBe(false);
+    expect(needsReread('approach_mark', {})).toBe(false);
+
+    s = run(s, 'approach_mark', known);
+    expect(s.live.target).toBeNull(); // the mark alone does not name the port
+    s = reduceLiveApproach(s, { type: 'snapshot', live: { runId: 'r1', body: T.body, target: T, marks: [known.mark], samples: [{ t: 40, dist: 64000, alt: 31000, speed: null, slope: null }], figures: fig({ target: entry }) }, now: 3000 });
+    expect(s.live.target).toMatchObject({ key: T.key, name: 'Ma Gateway', kind: 'port' });
+    expect(s.live.samples).toEqual([{ t: 40, dist: 64000, alt: 31000, slope: null, speed: null }]); // re-measured to the port by the recorder
+  });
+});
+
+describe('what is on file at the port, for the graph', () => {
+  const answer = {
+    target: T,
+    runs: [{ id: 'a', samples: [{ t: 1, dist: 9, alt: 9 }] }, { id: 'b' }],
+    summary: {
+      shortest: {
+        id: 'a', totalS: 190, runS: 161, startedAt: '2026-12-01T05:00:00Z', ship: { type: 'python', name: 'Python' },
+        marks: [{ kind: 'glide_start', t: 60, dist: 41000, alt: 22000 }],
+        samples: [{ t: 0, dist: 100000, alt: 40000, speed: 1500, slope: 20, lat: 1, lon: 2 }, { t: 1, dist: 98500, alt: 39500, speed: 1500, slope: 18 }],
+      },
+      envelope: [{ dist: 0, min: 0, max: 40 }, { dist: 2000, min: 900, max: 1500 }, { dist: 4000, max: 3000 }],
+      corridor: [15, 55],
+      recommendation: { corridor: [18, 42], nominalCorridor: false, glideStart: { distM: 41000, altM: 22000, fromRuns: 12 } },
+      sectorBest: { s1: 40 },
+    },
+    ships: [], currentShip: null,
+  };
+
+  it('keeps the shortest run, the envelope, the corridor and where glides start, and nothing else of the answer', () => {
+    const r = referenceOf(answer);
+    expect(r.shortest.totalS).toBe(190);
+    expect(r.shortest.startedAt).toBe('2026-12-01T05:00:00Z');
+    expect(r.shortest.samples).toEqual([{ t: 0, dist: 100000, alt: 40000, slope: 20, speed: 1500 }, { t: 1, dist: 98500, alt: 39500, slope: 18, speed: 1500 }]);
+    expect(r.shortest.marks).toEqual([{ kind: 'glide_start', t: 60, pad: null, dist: 41000, alt: 22000 }]);
+    expect(r.envelope).toEqual([{ dist: 0, min: 0, max: 40 }, { dist: 2000, min: 900, max: 1500 }]);
+    expect(r.corridor).toEqual([18, 42]);
+    expect(r.nominalCorridor).toBe(false);
+    expect(r.glideStart).toEqual({ distM: 41000, altM: 22000 });
+    expect(Object.keys(r).sort()).toEqual(['corridor', 'envelope', 'glideStart', 'nominalCorridor', 'shortest']);
+    expect(Object.keys(r.shortest).sort()).toEqual(['marks', 'samples', 'startedAt', 'totalS']);
+  });
+
+  it('a first visit: nothing clean on file there, or no answer at all', () => {
+    expect(referenceOf({ target: T, runs: [], summary: null })).toBeNull();
+    expect(referenceOf(null)).toBeNull();
+    const r = referenceOf({ summary: { shortest: null, envelope: [], corridor: [15, 55], recommendation: null } });
+    expect(r.shortest).toBeNull();
+    expect(r.envelope).toEqual([]);
+    expect(r.corridor).toEqual([15, 55]);
+    expect(r.nominalCorridor).toBe(true);
+    expect(r.glideStart).toBeNull();
   });
 });

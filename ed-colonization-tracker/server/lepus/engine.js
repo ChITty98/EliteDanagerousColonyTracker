@@ -124,8 +124,9 @@ function doDock(s, d) {
       const counted = openDock(s);
       // The board stays as it is until a team is sent or it is passed on: docking again does not draw new work. Only
       // its special work moves with the bay: a breakout while someone is held, a cover-up while there is cause.
-      // New opportunities come up by chance at a dock that counts, more often with the Intel and roster track (1.74.0);
-      // the bay's own work, a breakout or a cover-up it has cause for, is offered whatever the dice say.
+      // New opportunities come up at a dock that counts, as often as the Intel and roster track's level says: at every
+      // dock since 1.97.2 (by chance from 1.74.0); the bay's own work, a breakout or a cover-up it has cause for, is
+      // offered whatever the dice say.
       if (actionOpen(s) && s.agents.length) {
         const chance = R.INTEL.newWork[lvl(s, 'intel')];
         // A board of nothing but the bay's own work (a breakout, a cover-up, a score to settle) does not stand in the

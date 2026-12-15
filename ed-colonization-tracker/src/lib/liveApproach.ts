@@ -3,6 +3,9 @@
  * approach recorder (server/journal/approach.js) and gives the page back when the run closes. This file is the state and
  * the words; ApproachTakeover.tsx draws them.
  *
+ * 1.97.1: the run keeps its trace (one fix a second, and where each mark fell) so the takeover can draw the Approach
+ * page's graph, and the run is read again from the server when the port becomes known.
+ *
  * Fed by GET /api/approach/live (on load and on every reconnect) and the SSE events approach_start, approach_sample,
  * approach_mark, approach_complete and approach_abandoned. Docked and Touchdown close a run on the server, so the dock or
  * the touchdown is approach_complete here.
@@ -11,7 +14,10 @@
 // ---- shapes (the parts of server/journal/approach.js this view reads) ---------------------------
 export interface LiveTarget { key: string; name: string; kind?: 'port' | 'site'; body?: string | null }
 export interface LiveShip { type: string; name: string }
-export interface LiveMark { kind: string; t: number; pad?: number | null }
+/** `dist` and `alt`: where the mark fell, for its dot on the graph. Left off when the recorder had no fix yet. */
+export interface LiveMark { kind: string; t: number; pad?: number | null; dist?: number | null; alt?: number | null }
+/** One of the run's one-second fixes, as the graph reads it. */
+export interface LiveSample { t: number; dist: number | null; alt: number | null; slope: number | null; speed: number | null }
 export interface LiveFigures {
   phase: string;
   t: number;
@@ -41,6 +47,8 @@ export interface LiveApproach {
   target: LiveTarget | null;
   ship: LiveShip | null;
   marks: LiveMark[];
+  /** The fixes so far, oldest first: the server's own list on load, on reconnect and when the port becomes known; one more with each sample between. */
+  samples: LiveSample[];
   figures: LiveFigures | null;
   /** When this client last heard of the run (ms). A run silent for STALE_MS is let go. */
   heardAt: number;
@@ -82,8 +90,68 @@ const target = (v: unknown): LiveTarget | null => {
   return { key: t.key as string, name: t.name as string, kind: t.kind === 'site' ? 'site' : t.kind === 'port' ? 'port' : undefined, body: str(t.body) };
 };
 const ship = (v: unknown): LiveShip | null => (v && typeof v === 'object' && str((v as Raw).type) ? { type: (v as Raw).type as string, name: str((v as Raw).name) || ((v as Raw).type as string) } : null);
-const marks = (v: unknown): LiveMark[] => (Array.isArray(v) ? v.filter((m) => m && typeof m === 'object' && str((m as Raw).kind)).map((m) => ({ kind: (m as Raw).kind as string, t: Number((m as Raw).t) || 0, pad: (m as Raw).pad == null ? null : Number((m as Raw).pad) })) : []);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const marks = (v: unknown): LiveMark[] => (Array.isArray(v) ? v.filter((m) => m && typeof m === 'object' && str((m as Raw).kind)).map((m) => {
+  const r = m as Raw;
+  const out: LiveMark = { kind: r.kind as string, t: Number(r.t) || 0, pad: r.pad == null ? null : Number(r.pad) };
+  if (num(r.dist) != null) out.dist = r.dist as number;
+  if (num(r.alt) != null) out.alt = r.alt as number;
+  return out;
+}) : []);
+/** A fix from the server's list or from a sample event: both carry t, dist, alt, slope and speed. Null without a time. */
+const sample = (v: unknown): LiveSample | null => {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as Raw;
+  const t = num(r.t);
+  return t == null ? null : { t, dist: num(r.dist), alt: num(r.alt), slope: num(r.slope), speed: num(r.speed) };
+};
+const samples = (v: unknown): LiveSample[] => (Array.isArray(v) ? v.map(sample).filter((s): s is LiveSample => s != null) : []);
+
+/**
+ * The port becomes known partway through a run that opened without one (a first visit, or no destination locked):
+ * the recorder marks it `target_known`. No sample carries the run's target, so the run is read again from the server,
+ * which also brings every fix re-measured to the port.
+ */
+export function needsReread(type: string, ev: Raw): boolean {
+  if (type !== 'approach_mark') return false;
+  const m = ev.mark;
+  return !!m && typeof m === 'object' && (m as Raw).kind === 'target_known';
+}
+
+/**
+ * What the graph reads of the runs on file at the target: the shortest clean run to draw dashed, the envelope of the
+ * clean runs, the corridor and where glides usually start. From the answer of GET /api/approach/runs?target=, which
+ * also carries every run on file there; none of that is kept.
+ */
+export interface LiveReference {
+  shortest: { marks: LiveMark[]; samples: LiveSample[]; totalS: number | null; startedAt: string | null } | null;
+  envelope: { dist: number; min: number; max: number }[];
+  corridor: [number, number] | null;
+  /** False once the corridor comes from the commander's own glides; true while it is the nominal one. */
+  nominalCorridor: boolean;
+  glideStart: { distM: number; altM: number } | null;
+}
+const pair = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && num(v[0]) != null && num(v[1]) != null ? [v[0] as number, v[1] as number] : null);
+export function referenceOf(answer: unknown): LiveReference | null {
+  if (!answer || typeof answer !== 'object') return null;
+  const s = (answer as Raw).summary;
+  if (!s || typeof s !== 'object') return null;
+  const sum = s as Raw;
+  const sh = sum.shortest && typeof sum.shortest === 'object' ? (sum.shortest as Raw) : null;
+  const rec = sum.recommendation && typeof sum.recommendation === 'object' ? (sum.recommendation as Raw) : null;
+  const gs = rec && rec.glideStart && typeof rec.glideStart === 'object' ? (rec.glideStart as Raw) : null;
+  const envelope = Array.isArray(sum.envelope)
+    ? sum.envelope.filter((e) => e && typeof e === 'object' && num((e as Raw).dist) != null && num((e as Raw).min) != null && num((e as Raw).max) != null)
+      .map((e) => ({ dist: (e as Raw).dist as number, min: (e as Raw).min as number, max: (e as Raw).max as number }))
+    : [];
+  return {
+    shortest: sh ? { marks: marks(sh.marks), samples: samples(sh.samples), totalS: num(sh.totalS), startedAt: str(sh.startedAt) } : null,
+    envelope,
+    corridor: (rec ? pair(rec.corridor) : null) || pair(sum.corridor),
+    nominalCorridor: !(rec && rec.nominalCorridor === false),
+    glideStart: gs && num(gs.distM) != null && num(gs.altM) != null ? { distM: gs.distM as number, altM: gs.altM as number } : null,
+  };
+}
 
 export function reduceLiveApproach(state: LiveApproachState, action: LiveApproachAction): LiveApproachState {
   switch (action.type) {
@@ -95,14 +163,14 @@ export function reduceLiveApproach(state: LiveApproachState, action: LiveApproac
         finish: null,
         live: {
           runId: l.runId as string, startedAt: str(l.startedAt), body: str(l.body), target: target(l.target), ship: ship(l.ship),
-          marks: marks(l.marks), figures: (l.figures as LiveFigures | null) || null, heardAt: action.now,
+          marks: marks(l.marks), samples: samples(l.samples), figures: (l.figures as LiveFigures | null) || null, heardAt: action.now,
         },
       };
     }
     case 'approach_start': {
       const id = str(action.ev.runId);
       if (!id) return state;
-      return { finish: null, live: { runId: id, startedAt: str(action.ev.timestamp), body: str(action.ev.body), target: target(action.ev.target), ship: null, marks: [], figures: null, heardAt: action.now } };
+      return { finish: null, live: { runId: id, startedAt: str(action.ev.timestamp), body: str(action.ev.body), target: target(action.ev.target), ship: null, marks: [], samples: [], figures: null, heardAt: action.now } };
     }
     case 'approach_sample': {
       const id = str(action.ev.runId);
@@ -111,8 +179,12 @@ export function reduceLiveApproach(state: LiveApproachState, action: LiveApproac
       const f = action.ev as unknown as LiveFigures;
       const base: LiveApproach = state.live && state.live.runId === id
         ? state.live
-        : { runId: id, startedAt: str(f.at), body: null, target: null, ship: null, marks: [], figures: null, heardAt: action.now };
-      return { finish: null, live: { ...base, target: base.target || target(action.ev.target), figures: f, heardAt: action.now } };
+        : { runId: id, startedAt: str(f.at), body: null, target: null, ship: null, marks: [], samples: [], figures: null, heardAt: action.now };
+      // One fix a second; the same second twice (a reconnect, a re-read) is kept once.
+      const s = sample(action.ev);
+      const last = base.samples.length ? base.samples[base.samples.length - 1] : null;
+      const kept = s && !(last && last.t === s.t) ? base.samples.concat([s]) : base.samples;
+      return { finish: null, live: { ...base, target: base.target || target(action.ev.target), samples: kept, figures: f, heardAt: action.now } };
     }
     case 'approach_mark': {
       if (!state.live || state.live.runId !== action.ev.runId) return state;

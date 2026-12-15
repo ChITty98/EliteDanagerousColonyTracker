@@ -1,16 +1,21 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { sseSubscribe } from '@/services/sseBus';
+import { SlopeChart, type ChartRun, type ChartSummary } from '@/features/approach/SlopeChart';
 import {
-  reduceLiveApproach, initialLiveApproach, coachParts, wordTone, vsShortest, lineReading, padOf, phaseSteps, finishLine,
+  reduceLiveApproach, initialLiveApproach, needsReread, referenceOf, coachParts, wordTone, vsShortest, lineReading, padOf, phaseSteps, finishLine,
   fmtDist, fmtAlt, fmtSpeed, fmtClock,
-  type LiveApproach, type LiveApproachState, type ApproachFinish, type WordTone,
+  type LiveApproach, type LiveApproachState, type LiveReference, type ApproachFinish, type WordTone,
 } from '@/lib/liveApproach';
 
 /**
  * 🛬 Approach takeover (1.97.0) — while a run is in progress the Companion gives its page to the approach: the coach's
- * word, the figures the Approach page's HUD shows, the pad once granted, and where the run is in its phases. Fed by the
- * same recorder and events as the Approach page; nothing is worked out here that the server has not already worked out.
+ * word, the pad once granted, and where the run is in its phases. Fed by the same recorder and events as the Approach
+ * page; nothing is worked out here that the server has not already worked out.
+ *
+ * 1.97.1 — the Approach page's graph leads: the run so far against the shortest run at the port, its envelope and its
+ * corridor. The six tiles of figures became one line under it. (The commander: "more interested in seeing the approach
+ * graph than the timing information".)
  */
 
 function apiUrl(path: string): string {
@@ -33,7 +38,12 @@ export function useLiveApproach(): LiveApproachState {
         .catch(() => { /* the next event carries it */ });
     };
     load();
-    const offs = EVENTS.map((type) => sseSubscribe(type, (ev) => dispatch({ type, ev: ev as Record<string, unknown>, now: Date.now() })));
+    const offs = EVENTS.map((type) => sseSubscribe(type, (ev) => {
+      const raw = ev as Record<string, unknown>;
+      dispatch({ type, ev: raw, now: Date.now() });
+      // The port has just become known: only the server's own copy of the run names it (no sample carries it).
+      if (needsReread(type, raw)) load();
+    }));
     offs.push(sseSubscribe('__open', load)); // a reconnect may have missed the start or the end
     const timer = setInterval(() => dispatch({ type: 'tick', now: Date.now() }), 2000);
     return () => { alive = false; offs.forEach((off) => off()); clearInterval(timer); };
@@ -41,17 +51,47 @@ export function useLiveApproach(): LiveApproachState {
   return state;
 }
 
+// One read per run and port. Held outside the component so "Show companion" and back does not read it again.
+let heldReference: { id: string; reference: LiveReference } | null = null;
+
+/**
+ * The runs on file at the port, as the graph needs them: the shortest clean run, the envelope and the corridor.
+ * The same route the Approach page reads, once the run's port is known. Null until it has answered, and on a first
+ * visit it answers with no shortest run: the graph then draws the run on its own.
+ */
+function useApproachReference(runId: string, targetKey: string | null): LiveReference | null {
+  const id = targetKey ? `${runId}|${targetKey}` : null;
+  const [reference, setReference] = useState<LiveReference | null>(() => (id && heldReference && heldReference.id === id ? heldReference.reference : null));
+  useEffect(() => {
+    if (!id || !targetKey) { setReference(null); return; }
+    if (heldReference && heldReference.id === id) { setReference(heldReference.reference); return; }
+    let alive = true;
+    setReference(null);
+    fetch(apiUrl(`/api/approach/runs?target=${encodeURIComponent(targetKey)}&ship=current`))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: unknown) => {
+        const got = referenceOf(d);
+        if (!alive || !got) return;
+        heldReference = { id, reference: got };
+        setReference(got);
+      })
+      .catch(() => { /* the graph still draws the run on its own */ });
+    return () => { alive = false; };
+  }, [id, targetKey]);
+  return reference;
+}
+
 const PHASE_COLOR: Record<string, string> = { 'Gravity well': '#7fb3f0', 'Orbital cruise': '#3987e5', Glide: '#d95926', 'Normal flight': '#2ec48f', Docking: '#199e70' };
 const WORD_CLASS: Record<WordTone, string> = { good: 'text-emerald-300', warn: 'text-amber-300', bad: 'text-red-400', info: 'text-sky-300' };
 const VS_CLASS = { ahead: 'text-emerald-300', behind: 'text-amber-300', level: 'text-foreground', none: 'text-muted-foreground' } as const;
 
-function Figure({ label, value, sub, valueClass = '' }: { label: string; value: string; sub?: string | null; valueClass?: string }) {
+/** One figure of the line under the graph. */
+function Fig({ label, value, valueClass = '' }: { label: string; value: string; valueClass?: string }) {
   return (
-    <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2 min-w-0">
-      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={`text-3xl sm:text-4xl font-bold font-mono tabular-nums leading-tight truncate ${valueClass}`}>{value}</div>
-      {sub ? <div className="text-xs text-muted-foreground truncate">{sub}</div> : null}
-    </div>
+    <span className="whitespace-nowrap">
+      <span className="text-xs uppercase tracking-wider text-muted-foreground">{label} </span>
+      <span className={`text-lg font-semibold font-mono tabular-nums ${valueClass}`}>{value}</span>
+    </span>
   );
 }
 
@@ -64,9 +104,19 @@ export function ApproachTakeover({ live, onPeek }: { live: LiveApproach; onPeek:
   const pad = padOf(live.marks);
   const steps = phaseSteps(phase, live.target?.kind);
   const where = live.target ? `${live.target.name}${live.target.body ? ` · ${live.target.body}` : ''}` : live.body || 'Approach';
-  const clock = f ? (f.runT == null ? fmtClock(f.t) : fmtClock(f.runT)) : '—';
   const countdown = f?.countdownS != null ? fmtClock(f.countdownS) : f?.secondsToTarget != null ? fmtClock(f.secondsToTarget) : '—';
   const refOther = f?.refShip && !f.refShip.same ? f.refShip.name : null;
+
+  // The graph: the run so far, against what is on file at the port.
+  const reference = useApproachReference(live.runId, live.target?.key ?? null);
+  const run: ChartRun = { marks: live.marks, samples: live.samples };
+  const shortest: ChartRun | null = reference?.shortest
+    ? { marks: reference.shortest.marks, samples: reference.shortest.samples, totalS: reference.shortest.totalS ?? undefined, startedAt: reference.shortest.startedAt ?? undefined }
+    : null;
+  const summary: ChartSummary | null = reference
+    ? { envelope: reference.envelope, corridor: reference.corridor ?? undefined, recommendation: { corridor: reference.corridor ?? undefined, nominalCorridor: reference.nominalCorridor, glideStart: reference.glideStart } }
+    : null;
+  const graph = live.samples.length > 0 || !!shortest;
 
   return (
     <div className="rounded-lg border-2 px-4 py-3 mb-4 bg-card" style={{ borderColor: phase ? PHASE_COLOR[phase] || '#64748b' : '#64748b' }} data-testid="approach-takeover">
@@ -85,26 +135,30 @@ export function ApproachTakeover({ live, onPeek }: { live: LiveApproach; onPeek:
       </div>
 
       {!f ? (
-        <div className="mt-3 text-sm text-muted-foreground">Waiting for the first position fix. Figures start once the game gives a position, from orbital cruise on.</div>
+        <div className="mt-3 text-sm text-muted-foreground">Waiting for the first position fix. The graph starts once the game gives a position, from orbital cruise on.</div>
       ) : (
-        <>
-          <div className="mt-3 min-h-[2.5rem]">
-            {word ? <div className={`text-4xl sm:text-5xl font-extrabold tracking-wide ${WORD_CLASS[wordTone(word)]}`}>{word}</div> : null}
-            {rest ? <div className={`${word ? 'text-base' : 'text-xl font-semibold'} text-primary mt-1`}>{rest}</div> : null}
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 md:grid-cols-3 gap-2">
-            <Figure label="To target" value={fmtDist(f.dist)} />
-            <Figure label="Altitude" value={fmtAlt(f.alt)} sub={f.slope != null ? `${f.slope}° down` : null} />
-            <Figure label="Closing" value={fmtSpeed(f.speed)} sub={f.computer ? 'docking computer flying' : null} />
-            <Figure label="Countdown" value={countdown} sub={f.countdownS == null && f.secondsToTarget != null ? 'at this speed' : null} />
-            <Figure label={f.runT == null ? 'Run-up' : 'From 100 km'} value={clock} />
-            <Figure label="vs shortest" value={vs.text} valueClass={VS_CLASS[vs.tone]} sub={refOther ? `set in the ${refOther}` : f.vsShortestS == null ? 'no reference here yet' : null} />
-          </div>
-
-          {line ? <div className="mt-2 text-sm text-muted-foreground">{line}</div> : null}
-        </>
+        <div className="mt-3 min-h-[2.5rem]">
+          {word ? <div className={`text-4xl sm:text-5xl font-extrabold tracking-wide ${WORD_CLASS[wordTone(word)]}`}>{word}</div> : null}
+          {rest ? <div className={`${word ? 'text-base' : 'text-xl font-semibold'} text-primary mt-1`}>{rest}</div> : null}
+        </div>
       )}
+
+      {graph ? (
+        <div className="mt-2">
+          <SlopeChart run={run} reference={shortest} summary={summary} live compact />
+        </div>
+      ) : null}
+
+      {f ? (
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-1" data-testid="approach-figures">
+          <Fig label="To target" value={fmtDist(f.dist)} />
+          <Fig label="Altitude" value={fmtAlt(f.alt)} />
+          <Fig label="Countdown" value={countdown} />
+          <Fig label={refOther ? `vs shortest (${refOther})` : 'vs shortest'} value={vs.text} valueClass={VS_CLASS[vs.tone]} />
+        </div>
+      ) : null}
+
+      {line ? <div className="mt-1 text-sm text-muted-foreground">{line}</div> : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
         {steps.map((s) => (

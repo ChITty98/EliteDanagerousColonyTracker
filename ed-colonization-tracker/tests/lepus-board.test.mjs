@@ -1,6 +1,6 @@
-// 1.74.0 — mission opportunities come and go: new work comes up by chance at a dock at the bay that counts, more
-// often with the Intel and roster track, and what nobody took up lapses when the day turns. The bay's own work (a
-// breakout, a cover-up) is offered whenever there is cause. Every name here is a fixture.
+// 1.74.0 — mission opportunities come and go: new work comes up at a dock at the bay that counts (at every dock since
+// 1.97.2; by chance before, more often with the Intel and roster track), and what nobody took up lapses when the day
+// turns. The bay's own work (a breakout, a cover-up) is offered whenever there is cause. Every name here is a fixture.
 import { describe, it, expect, afterEach } from 'vitest';
 import { newRun, applyInput, view } from '../server/lepus/engine.js';
 import * as R from '../server/lepus/rules.js';
@@ -35,43 +35,30 @@ const EVENTS = R.BAY_EVENTS.chance;
 afterEach(() => { R.INTEL.newWork = [...AS_BUILT]; R.BAY_EVENTS.chance = EVENTS; });
 
 describe('mission opportunities', () => {
-  it('come up more often with the Intel and roster track: now and then, often, usually, at every dock', () => {
-    expect(R.INTEL.newWork).toEqual([1 / 3, 1 / 2, 2 / 3, 1]);
-    expect(R.INTEL.newWorkWords).toEqual(['now and then', 'often', 'usually', 'at every dock']);
+  it("come up at every dock that counts, whatever the Intel and roster track's level (1.97.2)", () => {
+    expect(R.INTEL.newWork).toEqual([1, 1, 1, 1]);
+    expect(R.INTEL.newWorkWords).toEqual(['at every dock', 'at every dock', 'at every dock', 'at every dock']);
     R.BAY_EVENTS.chance = 0;
-    const rate = (level) => {
-      let up = 0;
-      const N = 300;
-      for (let seed = 1; seed <= N; seed++) {
+    for (const level of [0, 1, 2, 3]) {
+      for (let seed = 1; seed <= 40; seed++) {
         const s = bay(seed);
         s.bay.levels.intel = level;
         go(s, mins(6), dockLead);
-        if (s.board) up += 1;
+        expect(s.board).not.toBeNull();
       }
-      return up / N;
-    };
-    const r0 = rate(0);
-    const r1 = rate(1);
-    const r2 = rate(2);
-    expect(r0).toBeGreaterThan(0.25); expect(r0).toBeLessThan(0.42);
-    expect(r1).toBeGreaterThan(0.4); expect(r1).toBeLessThan(0.6);
-    expect(r2).toBeGreaterThan(0.57); expect(r2).toBeLessThan(0.76);
-    expect(rate(3)).toBe(1);
+    }
   });
 
-  it('are rolled for only at a dock that counts, and say so in the dice; at the top level there is no roll', () => {
+  it('come up only at a dock that counts, with no roll in the dice: a quick relaunch brings none', () => {
     const s = bay();
     go(s, mins(6), dockLead);
-    const rolls = s.log.filter((r) => r.what === 'new mission opportunities').length;
-    expect(rolls).toBe(1);
+    expect(s.board).not.toBeNull();
+    expect(s.log.some((r) => r.what === 'new mission opportunities')).toBe(false);
     s.board = null;
-    go(s, mins(1), dockLead);                      // a quick relaunch: no new roll
-    expect(s.log.filter((r) => r.what === 'new mission opportunities').length).toBe(1);
-    const t = bay(3);
-    t.bay.levels.intel = 3;
-    go(t, mins(6), dockLead);
-    expect(t.board).not.toBeNull();
-    expect(t.log.some((r) => r.what === 'new mission opportunities')).toBe(false);
+    go(s, mins(1), dockLead);                      // a quick relaunch: it does not count
+    expect(s.board).toBeNull();
+    go(s, mins(5), dockLead);                      // five minutes of play time after the dock that counted: this one does
+    expect(s.board).not.toBeNull();
   });
 
   it('lapse when the day turns, and the page says what to expect while there are none', () => {
@@ -85,7 +72,7 @@ describe('mission opportunities', () => {
     R.INTEL.newWork = [0, 0, 0, 0];
     go(s, mins(6), dockLead);
     expect(s.board).toBeNull();
-    expect(view(s).board).toEqual({ offers: [], reason: 'No mission opportunities right now. New ones come up now and then at a dock here, and lapse when the day turns.', sending: false });
+    expect(view(s).board).toEqual({ offers: [], reason: 'No mission opportunities right now. New ones come up at every dock here, and lapse when the day turns.', sending: false });
   });
 
   it("are the bay's own work whenever it has cause: a breakout for someone held, whatever the dice say", () => {
@@ -204,9 +191,9 @@ describe('mission opportunities', () => {
     const s = bay();
     const intel = view(s).bay.tracks.find((t) => t.id === 'intel');
     expect(intel.lines).toEqual([
-      'New mission opportunities now and then, 3 at a time; a roster of 3.',
-      'New mission opportunities often, 4 at a time; a roster of 4.',
-      'New mission opportunities usually, 5 at a time; a roster of 5.',
+      'New mission opportunities at every dock, 3 at a time; a roster of 3.',
+      'New mission opportunities at every dock, 4 at a time; a roster of 4.',
+      'New mission opportunities at every dock, 5 at a time; a roster of 5.',
       'New mission opportunities at every dock, 5 at a time; a roster of 6, and two actions a dock.',
     ]);
     // and each skill's ladder goes out once, for the rank meter

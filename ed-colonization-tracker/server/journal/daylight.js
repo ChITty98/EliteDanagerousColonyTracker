@@ -274,8 +274,26 @@ export function removeDaylightMark(id) {
 }
 
 /**
+ * The surface place on file that a position on a body is at: the nearest one on that body within SAME_PLACE_DEG (the
+ * same reach by which two marks count as made at one place). Its name, or null away from every place on file.
+ */
+function placeAt(address, body, lat, lon) {
+  let best = null; let near = Infinity;
+  for (const p of places.values()) {
+    if (String(p.systemAddress) !== String(address) || lc(p.body) !== lc(body)) continue;
+    const d = degreesApart(p, { lat, lon });
+    if (d <= SAME_PLACE_DEG && d < near) { best = p; near = d; }
+  }
+  return best && best.name ? best.name : null;
+}
+
+/**
  * What the 2nd Screen's card shows: where the commander is on a body and what is known of the light there, and the
  * surface places of this system that are on a body with a mark.
+ *
+ * Light and dark belong to a place, never to a body: one side of a body is lit while the other is not. So `here`
+ * carries `place`, the name of the place on file the commander is at (null away from all of them), and the card
+ * heads its two buttons with that place. The body is named only as where the place is. (1.97.1)
  */
 export function daylightSnapshot(nowMs = Date.now()) {
   const sys = current;
@@ -286,6 +304,7 @@ export function daylightSnapshot(nowMs = Date.now()) {
     const alt = num(pos.altitude);
     out.here = {
       body: pos.body, short: shortBody(pos.body, sys.name), lat: pos.lat, lon: pos.lon, altitude: alt,
+      place: placeAt(sys.address, pos.body, pos.lat, pos.lon),
       canMark: writable && (alt == null || alt <= MARK_MAX_ALT_M),
       ...estimateFor(sys.address, pos.body, pos.lat, pos.lon, nowMs),
     };

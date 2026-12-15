@@ -74,6 +74,15 @@ export function estimateWords(e: DaylightEstimate, now: number): string | null {
   return `${head} · ${c.to} ${betweenWords(c.from, c.by, now)}`;
 }
 
+/**
+ * Where the card's two buttons mark, said beside its heading: the place on file the commander is at and the body it is
+ * on ("Fixture Forge · 2 f"), else "your position on 2 f". Light and dark belong to a place, never to a body: one side
+ * of a body is lit while the other is not, so the body is never named alone. (1.97.1)
+ */
+export function hereWords(h: { short: string; place?: string | null }): string {
+  return h.place ? `${h.place} · ${h.short}` : `your position on ${h.short}`;
+}
+
 /** The line for the arrival briefing: the estimate, else what was last marked there, else nothing. */
 export function briefingWords(e: DaylightEstimate, now: number): string | null {
   return estimateWords(e, now) ?? markWords(e, now);

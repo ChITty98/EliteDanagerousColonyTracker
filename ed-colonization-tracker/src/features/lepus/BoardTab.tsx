@@ -206,8 +206,9 @@ function CandidateCard({ view, busy, act }: TabProps) {
 // ===== the board =====
 
 /**
- * Mission opportunities (1.74.0): folded away to one line until opened. They come and go: new ones by chance at a dock
- * here, and what nobody took up lapses when the day turns. The picker is kept while the same ones are up.
+ * Mission opportunities (1.74.0): folded away to one line until opened. They come and go: new ones at every dock here
+ * that counts (1.97.2; by chance before), and what nobody took up lapses when the day turns. The picker is kept while
+ * the same ones are up.
  */
 function BoardCard({ view, busy, act, previewTeam }: Props) {
   const { offers, reason } = view.board;
